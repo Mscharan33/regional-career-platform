@@ -45,11 +45,13 @@ export default function ResumeUpdater() {
     setText,
   } = useVoiceAssistant({
     inputLanguage,
+    mode: 'career',
     initialText: command,
     onTranscriptChange: setCommand,
   });
 
   const isListening = status === 'listening';
+  const isTranscribing = status === 'transcribing';
 
   const handleFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -186,7 +188,7 @@ export default function ResumeUpdater() {
                 <button
                   type="button"
                   onClick={isListening ? stopListening : startListening}
-                  disabled={!isLanguageVoiceEnabled}
+                  disabled={!isLanguageVoiceEnabled || isTranscribing}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                     isListening
                       ? 'bg-rose-600 text-white'
@@ -194,7 +196,7 @@ export default function ResumeUpdater() {
                   } disabled:opacity-50`}
                 >
                   <Mic className="h-3.5 w-3.5" />
-                  {isListening ? 'Stop Mic' : 'Speak Update'}
+                  {isListening ? 'Stop Mic' : isTranscribing ? 'Transcribing…' : 'Speak Update'}
                 </button>
               </div>
 

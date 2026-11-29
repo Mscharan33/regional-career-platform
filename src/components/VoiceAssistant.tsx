@@ -45,13 +45,15 @@ export default function VoiceAssistant({
     levels,
     browserHasSpeechApi,
     isLanguageVoiceEnabled,
-    unsupportedByBrowser,
+    isVoiceAvailableFor,
+    engine,
     setText,
     startListening,
     stopListening,
     clearText,
   } = useVoiceAssistant({
     inputLanguage,
+    mode,
     initialText: value,
     onTranscriptChange: onChange,
   });
@@ -59,6 +61,8 @@ export default function VoiceAssistant({
   const inputLangObj = getLanguageByCode(inputLanguage);
   const isListening = status === 'listening';
   const isRequesting = status === 'requesting-permission';
+  const isTranscribing = status === 'transcribing';
+  const micBlocked = isRequesting || isTranscribing || !isLanguageVoiceEnabled;
 
   const handleManualEdit = (next: string) => {
     setText(next);
@@ -84,15 +88,11 @@ export default function VoiceAssistant({
               onChange={(e) => onInputLanguageChange(e.target.value as LanguageCode)}
               className="bg-transparent font-semibold text-ink-900 outline-none"
             >
-              {SUPPORTED_LANGUAGES.map((l) => {
-                const voiceOk =
-                  browserHasSpeechApi && l.speechSupported && !unsupportedByBrowser.has(l.code);
-                return (
-                  <option key={l.code} value={l.code}>
-                    {l.name} {voiceOk ? '' : '(Text only)'}
-                  </option>
-                );
-              })}
+              {SUPPORTED_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name} {isVoiceAvailableFor(l.code) ? '' : '(Text only)'}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -135,14 +135,14 @@ export default function VoiceAssistant({
           <button
             type="button"
             onClick={isListening ? stopListening : startListening}
-            disabled={isRequesting || !isLanguageVoiceEnabled}
+            disabled={micBlocked}
             className={`relative flex h-16 w-16 items-center justify-center rounded-full text-white shadow-md transition-all active:scale-95 ${
               isListening
                 ? 'bg-rose-600'
                 : isCareer
                 ? 'bg-violet-600 hover:bg-violet-700'
                 : 'bg-tealbrand-600 hover:bg-tealbrand-700'
-            } ${isRequesting || !isLanguageVoiceEnabled ? 'cursor-not-allowed opacity-60' : ''}`}
+            } ${micBlocked ? 'cursor-not-allowed opacity-60' : ''}`}
             aria-label={isListening ? 'Stop voice recording' : 'Start voice recording'}
           >
             {isListening ? <Square className="h-6 w-6" /> : <Mic className="h-7 w-7" />}
@@ -152,6 +152,7 @@ export default function VoiceAssistant({
         <p className="mt-3 text-sm font-semibold text-ink-900">
           {isRequesting && 'Requesting microphone permission…'}
           {isListening && `Listening in ${inputLangObj.name}… speak naturally`}
+          {isTranscribing && 'Transcribing with Wispr Flow…'}
           {status === 'idle' &&
             (isLanguageVoiceEnabled
               ? `Tap mic to speak in ${inputLangObj.name}`
@@ -179,10 +180,16 @@ export default function VoiceAssistant({
 
         {/* Honest browser speech support note (>=12px text-xs, >=4.5:1 contrast) */}
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs">
-          {isLanguageVoiceEnabled ? (
+          {engine === 'wispr' ? (
             <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Speech recognition ready for {inputLangObj.name} ({inputLangObj.bcp47})
+              Powered by Wispr Flow · {inputLangObj.name}
+              {browserHasSpeechApi ? ' · browser fallback ready' : ''}
+            </span>
+          ) : isLanguageVoiceEnabled ? (
+            <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Browser speech recognition ready for {inputLangObj.name} ({inputLangObj.bcp47})
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 font-medium text-amber-800">

@@ -10,6 +10,15 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  server: {
+    proxy: {
+      // Forward API calls to the Express backend (server/index.ts) during development.
+      '/api': {
+        target: process.env.VITE_DEV_API_TARGET || 'http://localhost:8787',
+        changeOrigin: false,
+      },
+    },
+  },
   optimizeDeps: {
     exclude: ['lucide-react'],
   },

@@ -1,0 +1,64 @@
+import express from 'express';
+import cors from 'cors';
+import { config, isWisprConfigured } from './config';
+import { voiceRouter } from './routes/voice';
+
+const app = express();
+
+app.disable('x-powered-by');
+app.set('trust proxy', 'loopback');
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Same-origin requests (e.g. via the Vite dev proxy) carry no Origin header.
+      if (!origin || config.corsOrigins.includes(origin)) return callback(null, true);
+      return callback(null, false);
+    },
+    methods: ['GET', 'POST'],
+  })
+);
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, wisprConfigured: isWisprConfigured() });
+});
+
+app.use('/api/voice', voiceRouter);
+
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'not_found', message: 'Unknown API route.' });
+});
+
+// Body-parser errors (too large / malformed JSON) and anything else unexpected.
+app.use(
+  (
+    err: Error & { type?: string; status?: number },
+    _req: express.Request,
+    res: express.Response,
+    // Express identifies error handlers by their 4-argument signature.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    _next: express.NextFunction
+  ) => {
+    if (err.type === 'entity.too.large') {
+      return res.status(413).json({ error: 'payload_too_large', message: 'Request is too large.' });
+    }
+    if (err.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: 'invalid_json', message: 'Request body is not valid JSON.' });
+    }
+    console.error('[server] unhandled error', err);
+    return res.status(500).json({ error: 'internal_error', message: 'Unexpected server error.' });
+  }
+);
+
+app.listen(config.port, () => {
+  console.log(`[server] VoiceResume API listening on http://localhost:${config.port}`);
+  console.log(
+    `[server] Wispr Flow: ${isWisprConfigured() ? 'configured' : 'NOT configured (set WISPR_FLOW_API_KEY in server/.env)'}`
+  );
+});

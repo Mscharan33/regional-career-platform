@@ -35,11 +35,13 @@ export default function PromptGeneratorSection() {
     setText,
   } = useVoiceAssistant({
     inputLanguage,
+    mode: 'content',
     initialText: followUpNote,
     onTranscriptChange: setFollowUpNote,
   });
 
   const isListening = status === 'listening';
+  const isTranscribing = status === 'transcribing';
 
   const handleCopy = async () => {
     if (!structuredPrompt?.assembledText) return;
@@ -210,7 +212,7 @@ export default function PromptGeneratorSection() {
                   <button
                     type="button"
                     onClick={isListening ? stopListening : startListening}
-                    disabled={!isLanguageVoiceEnabled}
+                    disabled={!isLanguageVoiceEnabled || isTranscribing}
                     className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
                       isListening
                         ? 'bg-rose-600 text-white'
@@ -218,7 +220,7 @@ export default function PromptGeneratorSection() {
                     } disabled:opacity-50`}
                   >
                     <Mic className="h-3 w-3" />
-                    {isListening ? 'Stop' : 'Speak'}
+                    {isListening ? 'Stop' : isTranscribing ? 'Transcribing…' : 'Speak'}
                   </button>
                 </div>
                 <div className="mt-2.5 flex gap-2">
