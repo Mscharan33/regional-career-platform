@@ -1,87 +1,181 @@
 import { Circle } from 'lucide-react';
-
-const groups = [
-  {
-    title: 'Product',
-    links: [
-      { label: 'Voice Resume', href: '#voice-resume' },
-      { label: 'Find Jobs', href: '#jobs' },
-      { label: 'Freelancers', href: '#freelancers' },
-      { label: 'How it works', href: '#about' },
-    ],
-  },
-  {
-    title: 'Company',
-    links: [
-      { label: 'About', href: '#about' },
-      { label: 'Careers', href: '#jobs' },
-      { label: 'Press', href: '#' },
-      { label: 'Contact', href: '#' },
-    ],
-  },
-  {
-    title: 'Languages',
-    links: [
-      { label: 'Telugu', href: '#freelancers' },
-      { label: 'Tamil', href: '#freelancers' },
-      { label: 'Hindi', href: '#freelancers' },
-      { label: 'Bengali', href: '#freelancers' },
-    ],
-  },
-];
+import { usePendulum } from '@/context/PendulumContext';
+import { LanguageCode } from '@/types/pendulum';
 
 export default function Footer() {
+  const { mode, setMode, setInputLanguage, setOutputLanguage } = usePendulum();
+  const isCareer = mode === 'career';
+
+  const switchModeAndScroll = (targetMode: 'career' | 'content', hash: string) => {
+    setMode(targetMode);
+    setTimeout(() => {
+      document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' });
+    }, 60);
+  };
+
+  const pickLang = (code: LanguageCode) => {
+    setInputLanguage(code);
+    setOutputLanguage(code);
+    const target = isCareer ? '#voice-resume' : '#speak-idea';
+    document.querySelector(target)?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   return (
-    <footer className="border-t border-ink-100 bg-ink-50/40 px-6 py-14 md:px-10">
+    <footer className="border-t border-ink-100 bg-ink-50 px-6 py-14 md:px-10">
       <div className="mx-auto max-w-6xl">
-        <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
           <div>
             <a href="#home" className="flex items-center gap-2">
               <span className="relative flex h-7 w-7 items-center justify-center">
-                <Circle className="h-7 w-7 text-violet-600" strokeWidth={1.5} />
-                <span className="absolute h-1.5 w-1.5 rounded-full bg-violet-600" />
+                <Circle
+                  className={`h-7 w-7 ${isCareer ? 'text-violet-600' : 'text-tealbrand-600'}`}
+                  strokeWidth={1.6}
+                />
+                <span
+                  className={`absolute h-1.5 w-1.5 rounded-full ${
+                    isCareer ? 'bg-violet-600' : 'bg-tealbrand-600'
+                  }`}
+                />
               </span>
-              <span className="font-display text-lg font-extrabold tracking-tight text-ink-950">
+              <span className="font-display text-lg font-extrabold tracking-tight text-ink-900">
                 Pendulum
               </span>
             </a>
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-500">
-              Voice-first resumes, curated opportunities, and regional freelance talent —
-              built for India&rsquo;s next generation of work.
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-600">
+              Your Language Should Never Limit Your Future. From Students to Opportunities &amp;
+              Creators.
             </p>
-            <p className="mt-4 text-xs text-ink-400">
-              Built for India&rsquo;s next generation of talent.
+            <p className="mt-3 text-xs text-ink-600">
+              Just speak naturally. Pendulum understands your needs, guides you and helps you take
+              action.
             </p>
           </div>
 
-          {groups.map((g) => (
-            <div key={g.title}>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-400">
-                {g.title}
-              </p>
-              <ul className="mt-4 space-y-2.5">
-                {g.links.map((l) => (
-                  <li key={l.label}>
-                    <a
-                      href={l.href}
-                      className="text-sm text-ink-600 transition-colors hover:text-ink-950"
-                    >
-                      {l.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-600">
+              Voice with Career
+            </p>
+            <ul className="mt-4 space-y-2.5 text-sm text-ink-700">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => switchModeAndScroll('career', '#voice-resume')}
+                  className="hover:text-ink-950"
+                >
+                  Voice Resume Builder
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => switchModeAndScroll('career', '#resume-updater')}
+                  className="hover:text-ink-950"
+                >
+                  Resume Updater
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => switchModeAndScroll('career', '#resume-preview')}
+                  className="hover:text-ink-950"
+                >
+                  Resume Preview &amp; PDF
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => switchModeAndScroll('career', '#explore')}
+                  className="hover:text-ink-950"
+                >
+                  Career Guidance
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-600">
+              Voice with Content
+            </p>
+            <ul className="mt-4 space-y-2.5 text-sm text-ink-700">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => switchModeAndScroll('content', '#speak-idea')}
+                  className="hover:text-ink-950"
+                >
+                  Speak Your Idea
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => switchModeAndScroll('content', '#how-it-works')}
+                  className="hover:text-ink-950"
+                >
+                  Idea Understanding
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => switchModeAndScroll('content', '#prompt-generator')}
+                  className="hover:text-ink-950"
+                >
+                  AI Prompt Generator
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => switchModeAndScroll('content', '#ai-tools')}
+                  className="hover:text-ink-950"
+                >
+                  Recommended AI Tools
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-600">
+              Languages
+            </p>
+            <ul className="mt-4 space-y-2.5 text-sm text-ink-700">
+              <li>
+                <button type="button" onClick={() => pickLang('hi')} className="hover:text-ink-950">
+                  Hindi (हिन्दी)
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => pickLang('te')} className="hover:text-ink-950">
+                  Telugu (తెలుగు)
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => pickLang('ta')} className="hover:text-ink-950">
+                  Tamil (தமிழ்)
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => pickLang('bn')} className="hover:text-ink-950">
+                  Bengali (বাংলা)
+                </button>
+              </li>
+              <li>
+                <a href="#about" className="hover:text-ink-950">
+                  View all 13 languages
+                </a>
+              </li>
+            </ul>
+          </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-ink-100 pt-6 text-xs text-ink-400 sm:flex-row">
+        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-ink-100 pt-6 text-xs text-ink-600 sm:flex-row">
           <p>© {new Date().getFullYear()} Pendulum. All rights reserved.</p>
-          <div className="flex gap-5">
-            <a href="#" className="hover:text-ink-700">Privacy</a>
-            <a href="#" className="hover:text-ink-700">Terms</a>
-            <a href="#" className="hover:text-ink-700">Cookies</a>
-          </div>
+          <p>Voice with Career · Voice with Content</p>
         </div>
       </div>
     </footer>

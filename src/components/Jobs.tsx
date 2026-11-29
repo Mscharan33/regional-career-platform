@@ -99,7 +99,11 @@ export default function Jobs() {
 
   const toggle = <T,>(set: Set<T>, val: T, fn: (s: Set<T>) => void) => {
     const next = new Set(set);
-    next.has(val) ? next.delete(val) : next.add(val);
+    if (next.has(val)) {
+      next.delete(val);
+    } else {
+      next.add(val);
+    }
     fn(next);
   };
 
