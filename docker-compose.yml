@@ -1,0 +1,17 @@
+services:
+  app:
+    build: .
+    image: voiceresume-app
+    container_name: voiceresume
+    ports:
+      - "8080:8787"
+    environment:
+      PORT: "8787"
+      # Same-origin in Docker; listed for clarity if you put another frontend in front.
+      CORS_ORIGIN: "http://localhost:8080"
+    # Optional: add WISPR_FLOW_API_KEY etc. in server/.env. The app starts without it
+    # (voice falls back to browser speech recognition + typing).
+    env_file:
+      - path: ./server/.env
+        required: false
+    restart: unless-stopped

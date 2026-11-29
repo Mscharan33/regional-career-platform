@@ -13,7 +13,22 @@ React + Vite (src/)  ──/api──►  Express API (server/)  ──►  Wisp
 - **Fallbacks:** browser Web Speech API (when Wispr isn't configured or a language isn't routed to it), then the editable text box. Progress is never lost.
 - The Wispr organization key lives only in `server/.env`. The browser only ever sees short-lived client JWTs.
 
-## Getting started
+## Run with Docker (recommended)
+
+```bash
+git clone https://github.com/Mscharan33/regional-career-platform.git
+cd regional-career-platform
+docker compose up --build
+```
+
+Open **http://localhost:8080**. One container serves the web app and the API, and its health check is `GET /api/health`.
+
+- It runs without a Wispr key: voice falls back to browser speech recognition, then typing.
+- To enable Wispr Flow, copy `server/.env.example` to `server/.env`, set `WISPR_FLOW_API_KEY`, and run `docker compose up -d --force-recreate`. The key is injected when the container starts and is never baked into the image.
+- Use `http://localhost`. Browsers only allow microphone access on localhost or HTTPS.
+- Stop with `docker compose down`.
+
+## Local development
 
 ```bash
 npm install
@@ -27,6 +42,7 @@ Without a Wispr key the app still runs, using browser speech recognition and typ
 |---|---|
 | `npm run dev` | Vite + API server together |
 | `npm run dev:web` / `npm run dev:server` | Run each one alone |
+| `npm run build && npm start` | Production mode: the API also serves `dist/` on :8787 |
 | `npm run typecheck` | Type-check the frontend and the server |
 | `npm run lint` / `npm run build` | Lint / production build |
 

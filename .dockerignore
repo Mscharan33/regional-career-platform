@@ -1,0 +1,15 @@
+node_modules
+dist
+.git
+.github
+.bolt
+.vscode
+.idea
+*.log
+# Secrets never go into the image; compose injects server/.env at runtime.
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
+!server/.env.example

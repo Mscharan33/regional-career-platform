@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import { config, isWisprConfigured } from './config';
@@ -35,6 +37,18 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'not_found', message: 'Unknown API route.' });
 });
 
+// Production / Docker: serve the built frontend (npm run build -> dist/) from the same origin,
+// so the browser calls /api without CORS and the mic works on http://localhost.
+const distDir = fileURLToPath(new URL('../dist', import.meta.url));
+const serveFrontend = existsSync(`${distDir}/index.html`);
+if (serveFrontend) {
+  app.use(express.static(distDir, { index: false, maxAge: '1h' }));
+  app.get('*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(`${distDir}/index.html`);
+  });
+}
+
 // Body-parser errors (too large / malformed JSON) and anything else unexpected.
 app.use(
   (
@@ -58,6 +72,7 @@ app.use(
 
 app.listen(config.port, () => {
   console.log(`[server] VoiceResume API listening on http://localhost:${config.port}`);
+  if (serveFrontend) console.log(`[server] Serving web app from ${distDir}`);
   console.log(
     `[server] Wispr Flow: ${isWisprConfigured() ? 'configured' : 'NOT configured (set WISPR_FLOW_API_KEY in server/.env)'}`
   );
