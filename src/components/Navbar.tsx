@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, Circle, Briefcase, Palette, Globe } from 'lucide-react';
+import { Menu, X, Circle, Briefcase, Palette, Languages } from 'lucide-react';
 import { usePendulum } from '@/context/PendulumContext';
 import { SUPPORTED_LANGUAGES } from '@/data/languages';
 import { LanguageCode, PendulumMode } from '@/types/pendulum';
@@ -163,7 +163,7 @@ export default function Navbar() {
         {/* Right: language + mode switcher + login + get started */}
         <div className="hidden items-center gap-2 lg:flex">
           <label className="relative flex items-center">
-            <Globe className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-600" />
+            <Languages className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-600" aria-hidden="true" />
             <select
               aria-label="Preferred language"
               value={inputLanguage}

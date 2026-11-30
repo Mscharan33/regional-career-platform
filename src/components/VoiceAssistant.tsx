@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Mic, Square, RotateCcw, AlertCircle, Sparkles, Globe, CheckCircle2 } from 'lucide-react';
+import { Mic, Square, RotateCcw, AlertCircle, Sparkles, CheckCircle2 } from 'lucide-react';
 import { SUPPORTED_LANGUAGES, getLanguageByCode } from '@/data/languages';
 import { useVoiceAssistant } from '@/hooks/useVoiceAssistant';
+import LanguagePicker from '@/components/LanguagePicker';
 import { LanguageCode, PendulumMode } from '@/types/pendulum';
 
 interface VoiceAssistantProps {
@@ -87,22 +88,12 @@ export default function VoiceAssistant({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <label className="flex items-center gap-1.5 rounded-full border border-ink-200 bg-ink-50 px-3 py-1.5 text-xs font-medium text-ink-700">
-            <Globe className="h-3.5 w-3.5 text-ink-600" />
-            <span className="text-ink-600">Speak:</span>
-            <select
-              aria-label="Input speech language"
-              value={inputLanguage}
-              onChange={(e) => onInputLanguageChange(e.target.value as LanguageCode)}
-              className="bg-transparent font-semibold text-ink-900 outline-none"
-            >
-              {SUPPORTED_LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.name} {isVoiceAvailableFor(l.code) ? '' : '(Text only)'}
-                </option>
-              ))}
-            </select>
-          </label>
+          <LanguagePicker
+            value={inputLanguage}
+            onChange={onInputLanguageChange}
+            isVoiceAvailable={isVoiceAvailableFor}
+            accent={isCareer ? 'violet' : 'teal'}
+          />
 
           {showOutputLanguage && (
           <label className="flex items-center gap-1.5 rounded-full border border-ink-200 bg-ink-50 px-3 py-1.5 text-xs font-medium text-ink-700">

@@ -116,7 +116,8 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
     name: 'Odia',
     nativeName: 'ଓଡ଼ିଆ',
     bcp47: 'or-IN',
-    speechSupported: false,
+    // Tried in the browser; if it rejects the language, the mic falls back to typing.
+    speechSupported: true,
     sampleCareerPhrase:
       'ମୁଁ କମ୍ପ୍ୟୁଟର ସାଇନ୍ସରେ ବି.ଟେକ୍ ଶେଷ କରିଛି। ମୁଁ Python, Java ଏବଂ SQL ଜାଣେ।',
     sampleContentPhrase:
@@ -127,7 +128,8 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
     name: 'Assamese',
     nativeName: 'অসমীয়া',
     bcp47: 'as-IN',
-    speechSupported: false,
+    // Tried in the browser; if it rejects the language, the mic falls back to typing.
+    speechSupported: true,
     sampleCareerPhrase:
       'মই কম্পিউটাৰ চাইন্সত বি.টেক সম্পূৰ্ণ কৰিছোঁ। মই Python, Java আৰু SQL জানোঁ।',
     sampleContentPhrase:
