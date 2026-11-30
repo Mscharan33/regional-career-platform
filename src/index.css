@@ -21,6 +21,14 @@
 
 html {
   scroll-behavior: smooth;
+  /* #anchor jumps land below the fixed header (nav + mode switcher on phones) */
+  scroll-padding-top: 7.5rem;
+}
+
+@media (min-width: 640px) {
+  html {
+    scroll-padding-top: 5.5rem;
+  }
 }
 
 body {

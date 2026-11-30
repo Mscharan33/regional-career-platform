@@ -35,7 +35,7 @@ export default function IndianLanguageSection() {
         </div>
 
         {/* 13 Language Selector Grid */}
-        <div className="mt-12 grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-10 grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4">
           {SUPPORTED_LANGUAGES.map((lang) => {
             const active = inputLanguage === lang.code;
             const voiceEnabled = speechApiReady && lang.speechSupported;
@@ -47,7 +47,7 @@ export default function IndianLanguageSection() {
                   setInputLanguage(lang.code);
                   setOutputLanguage(lang.code);
                 }}
-                className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
+                className={`flex flex-col items-start gap-2 rounded-2xl border p-3 text-left transition sm:flex-row sm:items-center sm:justify-between sm:p-4 ${
                   active
                     ? isCareer
                       ? 'border-violet-400 bg-violet-600/30'
@@ -60,7 +60,7 @@ export default function IndianLanguageSection() {
                   <p className="text-xs text-white/75">{lang.nativeName}</p>
                 </div>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold sm:px-2.5 sm:py-1 sm:text-xs ${
                     voiceEnabled
                       ? 'bg-emerald-500/25 text-emerald-200'
                       : 'bg-white/15 text-white/85'

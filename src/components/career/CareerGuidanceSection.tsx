@@ -104,7 +104,7 @@ export default function CareerGuidanceSection() {
               Tailor resume for these roles <ArrowUpRight className="h-3.5 w-3.5" />
             </a>
           </div>
-          <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {matchedRoles.map(({ job }) => (
               <div key={job.id} className="card-base p-5">
                 <div className="flex items-center justify-between">

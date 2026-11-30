@@ -23,7 +23,7 @@ export default function Footer() {
   return (
     <footer className="border-t border-ink-100 bg-ink-50 px-6 py-14 md:px-10">
       <div className="mx-auto max-w-6xl">
-        <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
           <div>
             <a href="#home" className="flex items-center gap-2">
               <span className="relative flex h-7 w-7 items-center justify-center">
@@ -60,7 +60,7 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={() => switchModeAndScroll('career', '#voice-resume')}
-                  className="hover:text-ink-950"
+                  className="text-left hover:text-ink-950"
                 >
                   Voice Resume Builder
                 </button>
@@ -69,7 +69,7 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={() => switchModeAndScroll('career', '#resume-updater')}
-                  className="hover:text-ink-950"
+                  className="text-left hover:text-ink-950"
                 >
                   Resume Updater
                 </button>
@@ -78,7 +78,7 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={() => switchModeAndScroll('career', '#resume-preview')}
-                  className="hover:text-ink-950"
+                  className="text-left hover:text-ink-950"
                 >
                   Resume Preview &amp; PDF
                 </button>
@@ -87,7 +87,7 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={() => switchModeAndScroll('career', '#explore')}
-                  className="hover:text-ink-950"
+                  className="text-left hover:text-ink-950"
                 >
                   Career Guidance
                 </button>
@@ -104,7 +104,7 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={() => switchModeAndScroll('content', '#speak-idea')}
-                  className="hover:text-ink-950"
+                  className="text-left hover:text-ink-950"
                 >
                   Speak Your Idea
                 </button>
@@ -113,7 +113,7 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={() => switchModeAndScroll('content', '#how-it-works')}
-                  className="hover:text-ink-950"
+                  className="text-left hover:text-ink-950"
                 >
                   Idea Understanding
                 </button>
@@ -122,7 +122,7 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={() => switchModeAndScroll('content', '#prompt-generator')}
-                  className="hover:text-ink-950"
+                  className="text-left hover:text-ink-950"
                 >
                   AI Prompt Generator
                 </button>
@@ -131,7 +131,7 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={() => switchModeAndScroll('content', '#ai-tools')}
-                  className="hover:text-ink-950"
+                  className="text-left hover:text-ink-950"
                 >
                   Recommended AI Tools
                 </button>
@@ -145,27 +145,27 @@ export default function Footer() {
             </p>
             <ul className="mt-4 space-y-2.5 text-sm text-ink-700">
               <li>
-                <button type="button" onClick={() => pickLang('hi')} className="hover:text-ink-950">
+                <button type="button" onClick={() => pickLang('hi')} className="text-left hover:text-ink-950">
                   Hindi (हिन्दी)
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => pickLang('te')} className="hover:text-ink-950">
+                <button type="button" onClick={() => pickLang('te')} className="text-left hover:text-ink-950">
                   Telugu (తెలుగు)
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => pickLang('ta')} className="hover:text-ink-950">
+                <button type="button" onClick={() => pickLang('ta')} className="text-left hover:text-ink-950">
                   Tamil (தமிழ்)
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => pickLang('bn')} className="hover:text-ink-950">
+                <button type="button" onClick={() => pickLang('bn')} className="text-left hover:text-ink-950">
                   Bengali (বাংলা)
                 </button>
               </li>
               <li>
-                <a href="#about" className="hover:text-ink-950">
+                <a href="#about" className="text-left hover:text-ink-950">
                   View all 13 languages
                 </a>
               </li>

@@ -43,7 +43,7 @@ export default function SpeakIdeaSection() {
           </p>
         </div>
 
-        <div className="mt-12 grid gap-6 lg:grid-cols-[1.08fr_0.92fr]">
+        <div className="mt-12 grid gap-6 [&>*]:min-w-0 lg:grid-cols-[1.08fr_0.92fr]">
           {/* Left: Reusable Voice Assistant in Content mode */}
           <VoiceAssistant
             mode="content"

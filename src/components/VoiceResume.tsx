@@ -146,7 +146,7 @@ export default function VoiceResume() {
           </p>
         </div>
 
-        <div className="mt-14 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+        <div className="mt-14 grid gap-6 [&>*]:min-w-0 lg:grid-cols-[1.05fr_0.95fr]">
           {/* LEFT: input + recorder */}
           <div className="card-base flex flex-col gap-5 p-6 sm:p-8">
             <div>

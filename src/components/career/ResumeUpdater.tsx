@@ -111,7 +111,7 @@ export default function ResumeUpdater() {
           </p>
         </div>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <div className="mt-6 grid gap-6 [&>*]:min-w-0 lg:grid-cols-2">
           {/* Left: Upload & Speak Update Command */}
           <div className="card-base flex flex-col gap-5 p-6 sm:p-7">
             <div>
@@ -196,7 +196,7 @@ export default function ResumeUpdater() {
                   type="button"
                   onClick={isListening ? stopListening : startListening}
                   disabled={!isLanguageVoiceEnabled || isTranscribing}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                     isListening
                       ? 'bg-rose-600 text-white'
                       : 'bg-violet-50 text-violet-800 hover:bg-violet-100'

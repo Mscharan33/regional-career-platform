@@ -44,7 +44,7 @@ export default function Hero() {
       </div>
 
       {/* floating HTML labels layered over the scene */}
-      <div className="pointer-events-none absolute inset-0 z-20 hidden md:block">
+      <div className="pointer-events-none absolute inset-0 z-20 hidden lg:block">
         {badges.map((b) => (
           <motion.div
             key={`${mode}-${b.text}`}
@@ -64,7 +64,7 @@ export default function Hero() {
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, delay: 0.1, ease: easeOut }}
-          className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-ink-950 sm:text-6xl md:text-7xl"
+          className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-ink-950 text-balance sm:text-6xl md:text-7xl"
         >
           {isCareer ? (
             <>

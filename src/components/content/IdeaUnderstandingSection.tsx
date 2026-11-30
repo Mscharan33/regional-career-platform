@@ -52,7 +52,7 @@ export default function IdeaUnderstandingSection() {
         </div>
 
         {ideaAnalysis && (
-          <div className="mt-10 grid gap-6 lg:grid-cols-2">
+          <div className="mt-10 grid gap-6 [&>*]:min-w-0 lg:grid-cols-2">
             {/* Left: Extracted Understanding Matrix (flattened) */}
             <div className="card-base p-6 sm:p-7">
               <div className="flex items-center justify-between border-b border-ink-100 pb-4">

@@ -252,7 +252,10 @@ function FloatingChip({ color }: { color: string }) {
 }
 
 function Scene({ pointer }: { pointer: React.MutableRefObject<{ x: number; y: number }> }) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
+  // On phones the HTML labels for these chips are hidden, so the chips would show as blank grey
+  // panels drifting across the hero text. Only show them where their labels are shown (lg+; on tablets they collide with the buttons).
+  const showChips = size.width >= 1024;
   useMemo(() => {
     camera.position.set(0, 0.2, 6.2);
   }, [camera]);
@@ -268,15 +271,19 @@ function Scene({ pointer }: { pointer: React.MutableRefObject<{ x: number; y: nu
       <PendulumRig pointer={pointer} />
 
       {/* orbiting floating UI elements */}
-      <Orbiter radius={2.4} speed={0.45} phase={0} yOff={-0.6}>
-        <FloatingChip color="#ffffff" />
-      </Orbiter>
-      <Orbiter radius={2.7} speed={-0.35} phase={2.1} yOff={0.4}>
-        <FloatingChip color="#eef6ff" />
-      </Orbiter>
-      <Orbiter radius={2.2} speed={0.55} phase={4.0} yOff={-1.6}>
-        <FloatingChip color="#f3f0ff" />
-      </Orbiter>
+      {showChips && (
+        <>
+          <Orbiter radius={2.4} speed={0.45} phase={0} yOff={-0.6}>
+            <FloatingChip color="#ffffff" />
+          </Orbiter>
+          <Orbiter radius={2.7} speed={-0.35} phase={2.1} yOff={0.4}>
+            <FloatingChip color="#eef6ff" />
+          </Orbiter>
+          <Orbiter radius={2.2} speed={0.55} phase={4.0} yOff={-1.6}>
+            <FloatingChip color="#f3f0ff" />
+          </Orbiter>
+        </>
+      )}
 
       <ContactShadows
         position={[0, -3.2, 0]}

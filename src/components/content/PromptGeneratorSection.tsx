@@ -88,7 +88,7 @@ export default function PromptGeneratorSection() {
         </div>
 
         {structuredPrompt ? (
-          <div className="mt-12 grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+          <div className="mt-12 grid gap-6 [&>*]:min-w-0 lg:grid-cols-[0.9fr_1.1fr]">
             {/* Left: Structured Prompt Anatomy (flattened) */}
             <div className="card-base p-6 sm:p-7">
               <div className="flex items-center justify-between border-b border-ink-100 pb-4">

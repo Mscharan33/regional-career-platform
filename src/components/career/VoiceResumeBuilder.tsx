@@ -115,7 +115,7 @@ export default function VoiceResumeBuilder() {
           </p>
         </div>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+        <div className="mt-6 grid gap-6 [&>*]:min-w-0 lg:grid-cols-[1.05fr_0.95fr]">
           {/* Left: Reusable Voice Assistant */}
           <VoiceAssistant
             mode="career"
@@ -150,7 +150,7 @@ export default function VoiceResumeBuilder() {
             extraContent={
               <div>
                 {hasResume && (
-                  <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs text-emerald-900">
+                  <div className="mb-3 flex flex-col items-start gap-1 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs text-emerald-900 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
                     <span>
                       <strong>Adding to {resume.fullName || 'your'} resume.</strong> New details are merged in.
                     </span>
@@ -214,7 +214,7 @@ export default function VoiceResumeBuilder() {
                 </h3>
                 {careerEngine.kind === 'gemini' && (
                   <span
-                    className="chip border-emerald-200 bg-emerald-50 text-emerald-800"
+                    className="chip shrink-0 whitespace-nowrap border-emerald-200 bg-emerald-50 text-emerald-800"
                     title={`Model: ${careerEngine.model}`}
                   >
                     AI · Gemini
@@ -222,7 +222,7 @@ export default function VoiceResumeBuilder() {
                 )}
                 {careerEngine.kind === 'demo' && (
                   <span
-                    className="chip border-violet-200 bg-violet-50 text-violet-700"
+                    className="chip shrink-0 whitespace-nowrap border-violet-200 bg-violet-50 text-violet-700"
                     title={careerEngine.reason ? `AI unavailable: ${careerEngine.reason}` : undefined}
                   >
                     Demo Parser
@@ -410,7 +410,7 @@ export default function VoiceResumeBuilder() {
                               }
                             }}
                             placeholder={q.placeholder}
-                            className="flex-1 rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 outline-none focus:border-violet-500"
+                            className="min-w-0 flex-1 rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 outline-none focus:border-violet-500"
                           />
                           <button
                             type="button"
