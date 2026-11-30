@@ -66,6 +66,22 @@ export function mergeResumes(
         !known.some((k) => k.institution.trim() && degreeRoot(k.degree) === degreeRoot(e.degree))
     );
 
+  /**
+   * Drops a company-less entry ("Web Development Intern", no company) once the same role is
+   * known with its company: answering "which company?" must update the entry, not add a second.
+   */
+  const roleKey = (r: string) => r.toLowerCase().replace(/[^a-z]/g, '');
+  const withoutPartialJobs = (list: ResumeData['experience']) =>
+    list.filter((e) => {
+      if (e.organization.trim()) return true;
+      const r = roleKey(e.role);
+      return !list.some((o) => {
+        if (o === e || !o.organization.trim()) return false;
+        const other = roleKey(o.role);
+        return !r || other === r || other.includes(r) || r.includes(other);
+      });
+    });
+
   return {
     fullName: pickScalar('fullName'),
     targetRole: pickScalar('targetRole'),
@@ -79,9 +95,11 @@ export function mergeResumes(
       preferNew && !educationLocked
         ? unionBy(withoutPartialRepeats(next.education, prev.education), prev.education, eduKey)
         : unionBy(prev.education, withoutPartialRepeats(next.education, prev.education), eduKey),
-    experience: preferNew
-      ? unionBy(next.experience, prev.experience, (e) => key(e.organization, e.role))
-      : unionBy(prev.experience, next.experience, (e) => key(e.organization, e.role)),
+    experience: withoutPartialJobs(
+      preferNew
+        ? unionBy(next.experience, prev.experience, (e) => key(e.organization, e.role))
+        : unionBy(prev.experience, next.experience, (e) => key(e.organization, e.role))
+    ),
     projects: preferNew
       ? unionBy(next.projects, prev.projects, (p) => key(p.name))
       : unionBy(prev.projects, next.projects, (p) => key(p.name)),
