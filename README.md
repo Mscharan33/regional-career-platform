@@ -1,17 +1,24 @@
 # regional-career-platform (Pendulum / VoiceResume)
 
-A voice-first career and content assistant for Indian students: speak in your own language to build or update a resume, find jobs, or turn an idea into an AI prompt.
+A voice-first career and content assistant for Indian students: speak in your own language to build or update a resume, match it to a job, or turn an idea into an AI prompt.
 
 ## Architecture
 
 ```
-React + Vite (src/)  ──/api──►  Express API (server/)  ──►  Wispr Flow API (speech-to-text)
-   mic → 16 kHz PCM ─────── WebSocket (client JWT) ──────►  wss://…/client_ws
+React + Vite (src/)  ──/api──►  Express API (server/)  ──►  Gemini (resume + prompt AI)
+                                        └─────────────────►  Wispr Flow API (speech-to-text, when a key is set)
 ```
 
-- **Wispr Flow is the primary voice engine.** The browser streams 16 kHz mono PCM to Wispr over WebSocket using a short-lived client token minted by our server. If streaming fails, the same recording is sent to Wispr's REST API through `POST /api/voice/transcribe`.
-- **Fallbacks:** browser Web Speech API (when Wispr isn't configured or a language isn't routed to it), then the editable text box. Progress is never lost.
-- The Wispr organization key lives only in `server/.env`. The browser only ever sees short-lived client JWTs.
+## How voice input works today
+
+| Way to speak | Status | How it works |
+|---|---|---|
+| **Wispr Flow desktop app** | ✅ Used in our demo | Dictate with Wispr Flow straight into the app's editable text box (works in any language Wispr Flow supports, no API key needed) |
+| **Browser speech recognition** | ✅ Active by default | The mic button uses the browser's Web Speech API (Chrome / Edge) in the selected language |
+| **Wispr Flow API** | 🔧 Built, not yet live | Server-side integration is implemented (see below) but runs only once `WISPR_FLOW_API_KEY` is set; it has been tested against a mock Wispr server, not yet with a real key |
+| **Typing** | ✅ Always available | Every voice box is also an editable text box, so progress is never lost |
+
+**Wispr Flow API integration (ready for a key).** When a key is configured, the mic switches to Wispr automatically: the browser streams 16 kHz mono PCM to Wispr over WebSocket using a short-lived client token minted by our server, and if streaming fails the same recording is sent to Wispr's REST API through `POST /api/voice/transcribe`. Languages Wispr doesn't handle fall back to browser speech. The Wispr organization key lives only in `server/.env`; the browser only ever sees short-lived client tokens.
 
 ## Run with Docker (recommended)
 
@@ -88,14 +95,16 @@ Load only the relevant category guides to save tokens: `loadSkill('prompt-making
 
 Sources and licenses are listed in each skill's `SOURCES.md`.
 
-## Before the demo: verify with a real key
+## When a Wispr API key is available: verify these
 
-Wispr's docs leave a few details open, so check these once with a live key:
+Wispr's docs leave a few details open, so check these with a live key before relying on the API path:
 
 1. **Languages:** Wispr does not publish a language list. Test Telugu (`te`), Hindi (`hi`) and Tamil (`ta`). Remove any code that fails from `WISPR_FLOW_LANGUAGES`, and those languages will fall back to browser speech.
 2. **Streaming auth:** the client connects to `client_ws?client_key=Bearer <JWT>` and also sends the JWT as `access_token` in the auth message.
 3. **Packet format:** streaming sends raw int16 PCM packets (as in Wispr's quickstart). REST sends a full WAV file.
 
-## Not built yet
+## Status
 
-Phase 2+ from `Pendulum-Backend-Integration-Report`: LLM endpoints (`/api/career/*`, `/api/content/*`), PDF export, DOCX upload, job matching and apply, and Supabase auth and database. Resume and prompt logic in `src/services/aiService.ts` is still a deterministic mock.
+**Built:** Gemini-powered resume parsing, follow-up questions and merging (`/api/career/*`); idea-to-prompt with tool suggestions (`/api/content/*`); job-description tailoring with match score; text-based ATS PDF export; Docker deployment. `src/services/aiService.ts` is now only the offline fallback used when the AI is unavailable.
+
+**Not built yet:** live Wispr Flow API use (needs a key), server-side PDF/DOCX resume upload parsing, a daily job feed and apply flow inside the app, user accounts and saved resumes (Supabase), automated tests and CI.
