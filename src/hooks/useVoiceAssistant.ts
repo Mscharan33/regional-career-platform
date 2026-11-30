@@ -72,6 +72,20 @@ const WAVE_BARS = 28;
 /** Wispr Flow accepts up to 6 minutes per request; stop a little before that. */
 const MAX_RECORDING_MS = 5 * 60 * 1000 + 50 * 1000;
 
+/** Silent short sessions in a row before we stop listening (phones restart after each pause). */
+const MAX_SILENT_RESTARTS = 6;
+
+/** Phones/tablets: different speech-recognition behaviour and no shared microphone. */
+function isMobileDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  return (
+    /Android|iPhone|iPad|iPod|Mobile/i.test(ua) ||
+    // iPadOS reports itself as a Mac with touch.
+    (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+  );
+}
+
 function joinText(a: string, b: string) {
   return [a.trim(), b.trim()].filter(Boolean).join(' ');
 }
@@ -110,6 +124,9 @@ export function useVoiceAssistant({
   const autoStopRef = useRef<number | null>(null);
   const runIdRef = useRef(0);
   const stopListeningRef = useRef<() => void>(() => {});
+  const speechRestartsRef = useRef(0);
+  const restartRecognitionRef = useRef<(asPreview: boolean) => boolean>(() => false);
+  const simulatedWaveRef = useRef<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -173,6 +190,10 @@ export function useVoiceAssistant({
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
+    }
+    if (simulatedWaveRef.current !== null) {
+      window.clearInterval(simulatedWaveRef.current);
+      simulatedWaveRef.current = null;
     }
     if (captureRef.current) {
       captureRef.current.stop();
@@ -282,6 +303,20 @@ export function useVoiceAssistant({
     };
   }, [cleanupMedia]);
 
+  /** Phones: the mic belongs to speech recognition, so show a gentle "listening" animation. */
+  const startSimulatedWaveform = useCallback(() => {
+    if (simulatedWaveRef.current !== null) window.clearInterval(simulatedWaveRef.current);
+    let t = 0;
+    simulatedWaveRef.current = window.setInterval(() => {
+      t += 1;
+      setLevels(
+        Array.from({ length: WAVE_BARS }, (_, i) =>
+          Math.round(10 + 9 * (1 + Math.sin(t / 2.2 + i / 2.5)) * (0.6 + 0.4 * Math.sin(i * 1.7)))
+        )
+      );
+    }, 120);
+  }, []);
+
   const startWaveformMonitor = useCallback((stream: MediaStream) => {
     try {
       const AudioContextCtor =
@@ -312,7 +347,14 @@ export function useVoiceAssistant({
     }
   }, []);
 
-  /** Browser speech: the main engine, or a live preview while Wispr records. */
+  /**
+   * Browser speech: the main engine, or a live preview while Wispr records.
+   *
+   * Phones (Android Chrome, iOS Safari) behave differently from desktop:
+   *  - "continuous" sessions end after short pauses and Android repeats earlier words in later
+   *    results, so phones use short sessions that restart automatically until the user taps Stop;
+   *  - each session's text is rebuilt from the session's results (never appended twice).
+   */
   const startBrowserRecognition = useCallback(
     (asPreview: boolean): boolean => {
       const win = window as unknown as {
@@ -322,31 +364,43 @@ export function useVoiceAssistant({
       const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
       if (!SpeechRec) return false;
 
+      const mobile = isMobileDevice();
+      // Text already in the box when this session started; this session's words go after it.
+      const base = asPreview ? browserPreviewRef.current : finalBufferRef.current;
+      let fatal = false;
+
       try {
         const recognition = new SpeechRec();
         recognition.lang = langOption.bcp47;
-        recognition.continuous = true;
+        recognition.continuous = !mobile;
         recognition.interimResults = true;
 
         recognition.onresult = (event) => {
+          speechRestartsRef.current = 0; // heard something: the session is healthy
+          let finalText = '';
           let interim = '';
-          let appendedFinal = '';
-          for (let i = event.resultIndex; i < event.results.length; i += 1) {
-            const result = event.results[i];
-            const chunk = result[0]?.transcript ?? '';
-            if (result.isFinal) appendedFinal += chunk + ' ';
-            else interim += chunk;
+          if (mobile) {
+            // Android sends cumulative results: the last one holds the whole utterance.
+            const last = event.results[event.results.length - 1];
+            const text = last?.[0]?.transcript ?? '';
+            if (last?.isFinal) finalText = text;
+            else interim = text;
+          } else {
+            for (let i = 0; i < event.results.length; i += 1) {
+              const result = event.results[i];
+              const chunk = result[0]?.transcript ?? '';
+              if (result.isFinal) finalText += chunk + ' ';
+              else interim += chunk;
+            }
           }
 
           if (asPreview) {
-            if (appendedFinal) {
-              browserPreviewRef.current = joinText(browserPreviewRef.current, appendedFinal);
-            }
+            if (finalText) browserPreviewRef.current = joinText(base, finalText);
             setInterimText(joinText(browserPreviewRef.current, interim));
             return;
           }
 
-          if (appendedFinal) updateText(joinText(finalBufferRef.current, appendedFinal));
+          if (finalText) updateText(joinText(base, finalText));
           setInterimText(interim.trim());
         };
 
@@ -358,6 +412,7 @@ export function useVoiceAssistant({
           if (asPreview) return;
 
           if (event.error === 'language-not-supported') {
+            fatal = true;
             setErrorMessage(
               `${langOption.name} speech recognition is not supported by your browser. You can still type in ${langOption.name} below.`
             );
@@ -366,30 +421,49 @@ export function useVoiceAssistant({
             return;
           }
           if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+            fatal = true;
             setMicPermission('denied');
-            setErrorMessage('Microphone or speech service permission was blocked.');
+            setErrorMessage(
+              window.isSecureContext
+                ? 'Microphone or speech permission was blocked. Allow the microphone for this site in your browser settings, or type below.'
+                : 'Your browser blocks the microphone on this address. Open the https:// link (or localhost) to use voice, or type below.'
+            );
             setStatus('error');
             cleanupMedia();
             return;
           }
-          if (event.error === 'no-speech') {
-            setErrorMessage('No speech was detected. Try speaking closer to the mic or type below.');
+          if (event.error === 'no-speech' || event.error === 'aborted') {
+            // Short phone sessions often end with "no-speech"; onend restarts them quietly.
             return;
           }
-          if (event.error !== 'aborted') {
-            setErrorMessage(`Speech recognition stopped (${event.error}). You can edit or type below.`);
+          if (event.error === 'network') {
+            fatal = true;
+            setErrorMessage('Speech recognition needs an internet connection. Check your connection, or type below.');
             setStatus('error');
             cleanupMedia();
+            return;
           }
+          fatal = true;
+          setErrorMessage(`Speech recognition stopped (${event.error}). You can edit or type below.`);
+          setStatus('error');
+          cleanupMedia();
         };
 
         recognition.onend = () => {
           if (asPreview) return;
           setInterimText('');
-          if (!isStoppingRef.current) {
-            activeEngineRef.current = 'none';
-            cleanupMedia();
-            setStatus('stopped');
+          if (isStoppingRef.current || fatal) return;
+          // Still recording: start the next short session (phones end them after each pause;
+          // desktop Chrome also ends long sessions). Give up after repeated silent restarts.
+          if (activeEngineRef.current === 'browser' && speechRestartsRef.current < MAX_SILENT_RESTARTS) {
+            speechRestartsRef.current += 1;
+            if (restartRecognitionRef.current(false)) return;
+          }
+          activeEngineRef.current = 'none';
+          cleanupMedia();
+          setStatus('stopped');
+          if (speechRestartsRef.current >= MAX_SILENT_RESTARTS) {
+            setErrorMessage('No speech was heard for a while, so recording stopped. Tap the mic to continue.');
           }
         };
 
@@ -402,6 +476,10 @@ export function useVoiceAssistant({
     },
     [cleanupMedia, inputLanguage, langOption.bcp47, langOption.name, updateText]
   );
+
+  useEffect(() => {
+    restartRecognitionRef.current = startBrowserRecognition;
+  }, [startBrowserRecognition]);
 
   const startListening = useCallback(async () => {
     setErrorMessage(null);
@@ -416,17 +494,46 @@ export function useVoiceAssistant({
       return;
     }
 
-    if (!navigator.mediaDevices?.getUserMedia) {
+    // Browsers allow the microphone only on https:// or localhost — e.g. opening the app on a
+    // phone through the laptop's IP (http://192.168…) blocks it.
+    if (!window.isSecureContext) {
       setStatus('error');
       setErrorMessage(
-        'Microphone access is not available in this browser context (HTTPS or localhost required). Please use the text input below.'
+        'Your browser blocks the microphone on this address. Open the https:// link (or localhost) to use voice, or type below.'
       );
       return;
     }
 
     const runId = ++runIdRef.current;
-    setStatus('requesting-permission');
     isStoppingRef.current = false;
+    speechRestartsRef.current = 0;
+
+    // Phones can't share the microphone: if we open it for the waveform, speech recognition
+    // hears nothing (Android Chrome). Let recognition own the mic and animate the bars instead.
+    if (engine === 'browser' && isMobileDevice()) {
+      activeEngineRef.current = 'browser';
+      setLastEngine('browser');
+      if (!startBrowserRecognition(false)) {
+        activeEngineRef.current = 'none';
+        setStatus('error');
+        setErrorMessage('Could not start speech recognition. Please use the text input below.');
+        return;
+      }
+      startSimulatedWaveform();
+      autoStopRef.current = window.setTimeout(() => stopListeningRef.current(), MAX_RECORDING_MS);
+      setStatus('listening');
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setStatus('error');
+      setErrorMessage(
+        'Microphone access is not available in this browser. Please use the text input below.'
+      );
+      return;
+    }
+
+    setStatus('requesting-permission');
 
     let stream: MediaStream;
     try {
@@ -492,7 +599,8 @@ export function useVoiceAssistant({
     activeEngineRef.current = chosen;
     setLastEngine(chosen);
 
-    if (isBrowserVoiceAvailableFor(inputLanguage)) {
+    // Live browser preview next to Wispr only on desktop: phones can't share the mic.
+    if (isBrowserVoiceAvailableFor(inputLanguage) && !(chosen === 'wispr' && isMobileDevice())) {
       const started = startBrowserRecognition(chosen === 'wispr');
       if (!started && chosen === 'browser') {
         activeEngineRef.current = 'none';
@@ -515,6 +623,7 @@ export function useVoiceAssistant({
     langOption.name,
     mode,
     startBrowserRecognition,
+    startSimulatedWaveform,
     startWaveformMonitor,
   ]);
 
