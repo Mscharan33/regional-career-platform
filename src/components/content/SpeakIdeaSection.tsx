@@ -7,9 +7,7 @@ import { CONTENT_EXAMPLE_IDEAS } from '@/services/aiService';
 export default function SpeakIdeaSection() {
   const {
     inputLanguage,
-    outputLanguage,
     setInputLanguage,
-    setOutputLanguage,
     contentIdeaText,
     setContentIdeaText,
     contentLoading,
@@ -50,18 +48,19 @@ export default function SpeakIdeaSection() {
           <VoiceAssistant
             mode="content"
             inputLanguage={inputLanguage}
-            outputLanguage={outputLanguage}
+            outputLanguage={inputLanguage}
             onInputLanguageChange={setInputLanguage}
-            onOutputLanguageChange={setOutputLanguage}
+            onOutputLanguageChange={() => {}}
+            showOutputLanguage={false}
             value={contentIdeaText}
             onChange={setContentIdeaText}
             onSubmit={runContentAnalysis}
             submitLabel="Understand My Idea"
             loading={contentLoading}
-            placeholder='Speak or type naturally: e.g., "I want to create a 3D animated video explaining artificial intelligence, but I do not know how to create it."'
+            placeholder='Speak or type naturally, e.g. "I want to make Ramayanam animation videos for YouTube. How do I start?"'
             samplePrompts={samplePrompts}
             title="1. Speak or describe your idea"
-            subtitle="Say it in plain everyday words — in English or any supported Indian language."
+            subtitle="Say it in plain everyday words. The assistant answers in the language you speak."
           />
 
           {/* Right: Live Idea Snapshot & Creative Assistant Preview (flattened) */}

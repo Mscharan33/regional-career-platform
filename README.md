@@ -71,7 +71,9 @@ Rate limits are per IP and in memory: 20 token requests and 12 transcriptions pe
 | `POST /api/career/parse` | `{ transcript, inputLanguage, outputLanguage }` → resume + follow-up questions (in the speaker's language) + read-back confirmations + suggestions |
 | `POST /api/career/follow-up` | `{ currentResume, question, answer, inputLanguage }` → merges the answer into only the relevant section |
 
-Both use the `resume-making` skill as Gemini's system prompt. A server-side normalizer removes placeholder or invalid contact data, and limits are 15 requests per minute per IP.
+| `POST /api/content/prompt` | `{ idea, inputLanguage, followUpAnswers, options, toolCatalog }` → idea analysis (in the speaker's language), structured prompt, and recommended tools chosen only from the app's catalog. Handles analyze, regenerate, simplify, refine and translate |
+
+The career endpoints use the `resume-making` skill and the content endpoint uses the `prompt-making` skill as Gemini's system prompt. A server-side normalizer removes placeholder or invalid contact data, and limits are 15 requests per minute per IP.
 
 ## Skills (LLM instructions)
 

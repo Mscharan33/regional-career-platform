@@ -11,17 +11,18 @@ import {
 import { usePendulum } from '@/context/PendulumContext';
 import { SUPPORTED_LANGUAGES } from '@/data/languages';
 import { useVoiceAssistant } from '@/hooks/useVoiceAssistant';
-import { LanguageCode } from '@/types/pendulum';
+import type { PromptLanguage } from '@/services/contentApi';
+import RecommendedToolsStrip from '@/components/content/RecommendedToolsStrip';
 
 export default function PromptGeneratorSection() {
   const {
     inputLanguage,
-    outputLanguage,
-    setOutputLanguage,
+    contentPromptLanguage,
     structuredPrompt,
     promptLoading,
     rebuildPrompt,
     updatePromptTextManually,
+    recommendedTools,
   } = usePendulum();
 
   const [copied, setCopied] = useState(false);
@@ -61,8 +62,7 @@ export default function PromptGeneratorSection() {
     }
   };
 
-  const handleTranslate = async (langCode: LanguageCode) => {
-    setOutputLanguage(langCode);
+  const handleTranslate = async (langCode: PromptLanguage) => {
     await rebuildPrompt({ overrideOutputLang: langCode });
   };
 
@@ -179,11 +179,13 @@ export default function PromptGeneratorSection() {
                     <Languages className="h-3.5 w-3.5 text-tealbrand-600" />
                     <span>Translate:</span>
                     <select
-                      aria-label="Translate prompt output language"
-                      value={outputLanguage}
-                      onChange={(e) => handleTranslate(e.target.value as LanguageCode)}
+                      aria-label="Language of the prompt"
+                      value={contentPromptLanguage}
+                      disabled={promptLoading}
+                      onChange={(e) => handleTranslate(e.target.value as PromptLanguage)}
                       className="bg-transparent outline-none"
                     >
+                      <option value="auto">Auto (best for the tool)</option>
                       {SUPPORTED_LANGUAGES.map((l) => (
                         <option key={l.code} value={l.code}>
                           {l.name}
@@ -198,9 +200,18 @@ export default function PromptGeneratorSection() {
                   aria-label="Generated AI prompt"
                   value={structuredPrompt.assembledText}
                   onChange={(e) => updatePromptTextManually(e.target.value)}
-                  rows={11}
+                  rows={9}
                   className="mt-4 w-full rounded-2xl border border-ink-200 bg-ink-50/70 p-4 font-mono text-xs leading-relaxed text-ink-900 outline-none transition focus:border-tealbrand-600 focus:bg-white focus:ring-4 focus:ring-tealbrand-100"
                 />
+
+                {structuredPrompt.explanationInUserLanguage && (
+                  <p className="mt-3 rounded-xl bg-tealbrand-50/60 px-3.5 py-2.5 text-sm leading-relaxed text-ink-800">
+                    {structuredPrompt.explanationInUserLanguage}
+                  </p>
+                )}
+
+                {/* Tools to use for this idea */}
+                <RecommendedToolsStrip tools={recommendedTools} />
               </div>
 
               {/* Improve Prompt Through Voice Follow-up */}

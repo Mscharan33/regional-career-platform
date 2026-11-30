@@ -173,4 +173,6 @@ export interface StructuredPrompt {
   assembledText: string;
   languageLabel: string;
   isSimplified: boolean;
+  /** 2–4 lines in the speaker's language: what the prompt does and how to use it. */
+  explanationInUserLanguage?: string;
 }

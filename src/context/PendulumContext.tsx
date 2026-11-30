@@ -2,7 +2,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -25,7 +24,6 @@ import {
   analyzeResumeSuggestions,
   applyCareerFollowUp,
   buildFollowUpQuestions,
-  CONTENT_EXAMPLE_IDEAS,
   generateProfessionalSummary,
   generateStructuredPrompt,
   getRecommendedToolsForIdea,
@@ -37,6 +35,7 @@ import {
 } from '@/services/aiService';
 import { followUpWithAI, parseCareerWithAI } from '@/services/careerApi';
 import { mergeResumes, type LockedTopic } from '@/services/resumeMerge';
+import { generateContentWithAI, type PromptLanguage } from '@/services/contentApi';
 
 /** Resumes are always written in English (what Indian employers and ATS expect). */
 const RESUME_LANGUAGE: LanguageCode = 'en';
@@ -186,9 +185,13 @@ interface PendulumContextValue {
     simplify?: boolean;
     regenerate?: boolean;
     refinementNote?: string;
-    overrideOutputLang?: LanguageCode;
+    overrideOutputLang?: PromptLanguage;
   }) => Promise<void>;
   updatePromptTextManually: (text: string) => void;
+  /** Language of the copy-paste prompt ('auto' = best for the recommended tool). */
+  contentPromptLanguage: PromptLanguage;
+  /** Which engine produced the content analysis: Gemini AI or the offline demo. */
+  contentEngine: CareerEngine;
 }
 
 const PendulumContext = createContext<PendulumContextValue | null>(null);
@@ -235,7 +238,8 @@ export function PendulumProvider({ children }: { children: ReactNode }) {
   const [updateLoading, setUpdateLoading] = useState(false);
 
   // Content state
-  const [contentIdeaText, setContentIdeaText] = useState(CONTENT_EXAMPLE_IDEAS[0].idea);
+  // Content starts EMPTY (sample ideas are buttons), so spoken ideas never mix with a sample.
+  const [contentIdeaText, setContentIdeaText] = useState('');
   const [contentLoading, setContentLoading] = useState(false);
   const [ideaAnalysis, setIdeaAnalysis] = useState<IdeaAnalysis | null>(null);
   const [followUpAnswers, setFollowUpAnswers] = useState<Record<string, string>>({});
@@ -244,6 +248,9 @@ export function PendulumProvider({ children }: { children: ReactNode }) {
   const [promptVariation, setPromptVariation] = useState(0);
   const [isSimplified, setIsSimplified] = useState(false);
   const [recommendedTools, setRecommendedTools] = useState<AIToolRecommendation[]>([]);
+  /** Language of the copy-paste prompt: 'auto' lets the AI pick what the tool understands best. */
+  const [contentPromptLanguage, setContentPromptLanguage] = useState<PromptLanguage>('auto');
+  const [contentEngine, setContentEngine] = useState<CareerEngine>({ kind: 'idle' });
 
   const setMode = useCallback((nextMode: PendulumMode) => {
     setModeState(nextMode);
@@ -258,22 +265,6 @@ export function PendulumProvider({ children }: { children: ReactNode }) {
     setCareerSuggestions(analyzeResumeSuggestions(next));
   }, []);
 
-  // Seed initial Content Mode analysis on mount so Content mode feels immediately alive
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      const analysis = await analyzeCreativeIdea(CONTENT_EXAMPLE_IDEAS[0].idea, 'en', 'en');
-      if (!active) return;
-      setIdeaAnalysis(analysis);
-      setRecommendedTools(getRecommendedToolsForIdea(analysis));
-      const prompt = await generateStructuredPrompt(analysis, {}, { outputLanguage: 'en' });
-      if (!active) return;
-      setStructuredPrompt(prompt);
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const runCareerExtraction = useCallback(
     async (text: string) => {
@@ -513,20 +504,29 @@ export function PendulumProvider({ children }: { children: ReactNode }) {
       if (!idea.trim()) return;
       setContentIdeaText(idea);
       setContentLoading(true);
+      setFollowUpAnswers({});
+      setIsSimplified(false);
+      setPromptVariation(0);
+      setContentPromptLanguage('auto');
       try {
-        const analysis = await analyzeCreativeIdea(idea, inputLanguage, outputLanguage);
+        // Gemini + prompt-making skill: the assistant answers in the SPEAK language.
+        const ai = await generateContentWithAI({ idea, inputLanguage, promptLanguage: 'auto' });
+        setIdeaAnalysis(ai.analysis);
+        setStructuredPrompt(ai.structuredPrompt);
+        setRecommendedTools(ai.recommendedTools);
+        setContentEngine({ kind: 'gemini', model: ai.model });
+      } catch (err) {
+        // Offline / no key / quota: keep working with the rule-based demo.
+        const analysis = await analyzeCreativeIdea(idea, inputLanguage, inputLanguage);
         setIdeaAnalysis(analysis);
-        setFollowUpAnswers({});
-        setIsSimplified(false);
-        setPromptVariation(0);
         setRecommendedTools(getRecommendedToolsForIdea(analysis));
-        const prompt = await generateStructuredPrompt(analysis, {}, { outputLanguage });
-        setStructuredPrompt(prompt);
+        setStructuredPrompt(await generateStructuredPrompt(analysis, {}, { outputLanguage: 'en' }));
+        setContentEngine({ kind: 'demo', reason: err instanceof Error ? err.message : 'AI unavailable' });
       } finally {
         setContentLoading(false);
       }
     },
-    [inputLanguage, outputLanguage]
+    [inputLanguage]
   );
 
   const setFollowUpAnswer = useCallback((questionId: string, answer: string) => {
@@ -538,18 +538,33 @@ export function PendulumProvider({ children }: { children: ReactNode }) {
       simplify?: boolean;
       regenerate?: boolean;
       refinementNote?: string;
-      overrideOutputLang?: LanguageCode;
+      overrideOutputLang?: PromptLanguage;
     }) => {
       if (!ideaAnalysis) return;
       setPromptLoading(true);
+      const nextSimplify = opts?.simplify !== undefined ? opts.simplify : isSimplified;
+      const nextVariation = opts?.regenerate ? promptVariation + 1 : promptVariation;
+      const nextPromptLang: PromptLanguage = opts?.overrideOutputLang ?? contentPromptLanguage;
+      setIsSimplified(nextSimplify);
+      setPromptVariation(nextVariation);
+      setContentPromptLanguage(nextPromptLang);
       try {
-        const nextSimplify = opts?.simplify !== undefined ? opts.simplify : isSimplified;
-        const nextVariation = opts?.regenerate ? promptVariation + 1 : promptVariation;
-        const targetOutLang = opts?.overrideOutputLang ?? outputLanguage;
-        setIsSimplified(nextSimplify);
-        setPromptVariation(nextVariation);
+        if (contentEngine.kind !== 'gemini') throw new Error('demo mode');
+        const ai = await generateContentWithAI({
+          idea: ideaAnalysis.rawIdea,
+          inputLanguage,
+          promptLanguage: nextPromptLang,
+          followUpAnswers,
+          simplify: nextSimplify,
+          regenerate: !!opts?.regenerate,
+          refinementNote: opts?.refinementNote,
+        });
+        setIdeaAnalysis(ai.analysis);
+        setStructuredPrompt(ai.structuredPrompt);
+        if (ai.recommendedTools.length) setRecommendedTools(ai.recommendedTools);
+      } catch {
         const prompt = await generateStructuredPrompt(ideaAnalysis, followUpAnswers, {
-          outputLanguage: targetOutLang,
+          outputLanguage: nextPromptLang === 'auto' ? 'en' : nextPromptLang,
           simplify: nextSimplify,
           variation: nextVariation,
           refinementNote: opts?.refinementNote,
@@ -559,7 +574,7 @@ export function PendulumProvider({ children }: { children: ReactNode }) {
         setPromptLoading(false);
       }
     },
-    [followUpAnswers, ideaAnalysis, isSimplified, outputLanguage, promptVariation]
+    [contentEngine.kind, contentPromptLanguage, followUpAnswers, ideaAnalysis, inputLanguage, isSimplified, promptVariation]
   );
 
   const updatePromptTextManually = useCallback((text: string) => {
@@ -623,6 +638,8 @@ export function PendulumProvider({ children }: { children: ReactNode }) {
       runContentAnalysis,
       rebuildPrompt,
       updatePromptTextManually,
+      contentPromptLanguage,
+      contentEngine,
     }),
     [
       approveResumeUpdate,
@@ -663,6 +680,8 @@ export function PendulumProvider({ children }: { children: ReactNode }) {
       submitCareerFollowUp,
       updateLoading,
       updatePromptTextManually,
+      contentPromptLanguage,
+      contentEngine,
       updateProposal,
       userEmail,
     ]

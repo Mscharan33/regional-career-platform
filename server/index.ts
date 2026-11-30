@@ -5,6 +5,7 @@ import cors from 'cors';
 import { config, isLlmConfigured, isWisprConfigured } from './config';
 import { voiceRouter } from './routes/voice';
 import { careerRouter } from './routes/career';
+import { contentRouter } from './routes/content';
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/voice', voiceRouter);
 app.use('/api/career', careerRouter);
+app.use('/api/content', contentRouter);
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'not_found', message: 'Unknown API route.' });
