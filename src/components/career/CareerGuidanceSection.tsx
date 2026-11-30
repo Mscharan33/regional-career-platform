@@ -1,6 +1,7 @@
 import { Target, MessageSquareQuote, ArrowUpRight } from 'lucide-react';
 import { usePendulum } from '@/context/PendulumContext';
 import { jobs } from '@/data/jobs';
+import { isResumeEmpty } from '@/services/aiService';
 
 export default function CareerGuidanceSection() {
   const { resume } = usePendulum();
@@ -20,6 +21,19 @@ export default function CareerGuidanceSection() {
     (item) => !lowerSkills.some((s) => item.toLowerCase().includes(s))
   );
 
+  // Intro pitch from real resume facts only (no invented experience).
+  const edu = resume.education[0];
+  const exp = resume.experience[0];
+  const project = resume.projects[0];
+  const introPitch = [
+    resume.fullName ? `I'm ${resume.fullName}` : "Hi, I'm a recent graduate",
+    edu?.degree ? `, a ${edu.degree} graduate${edu.institution ? ` from ${edu.institution}` : ''}` : '',
+    resume.targetRole ? `, looking for ${resume.targetRole} roles.` : '.',
+    resume.skills.length ? ` I work with ${resume.skills.slice(0, 3).join(', ')}.` : '',
+    exp ? ` I completed ${exp.role ? `a ${exp.role} role` : 'an internship'}${exp.organization ? ` at ${exp.organization}` : ''}.` : '',
+    project?.name ? ` I built ${project.name}.` : '',
+  ].join('');
+
   return (
     <section id="explore" className="section-pad relative bg-white">
       <div className="mx-auto max-w-6xl">
@@ -29,12 +43,15 @@ export default function CareerGuidanceSection() {
             <span className="text-violet-600">confident next steps.</span>
           </h2>
           <p className="mx-auto mt-4 max-w-[65ch] text-base text-ink-600 text-pretty sm:text-lg">
-            Based on your current resume profile ({resume.targetRole}), here is practical guidance
-            on presenting your strengths and where your skills fit best.
+            {isResumeEmpty(resume)
+              ? 'Build your resume first. Guidance, an intro pitch and matching roles appear here based on your real details.'
+              : `Based on your current resume${resume.targetRole ? ` (${resume.targetRole})` : ''}, here is practical guidance on presenting your strengths and where your skills fit best.`}
           </p>
         </div>
 
-        <div className="mt-12 grid gap-6 md:grid-cols-2">
+        {!isResumeEmpty(resume) && (
+        <>
+        <div className="mt-6 grid gap-6 md:grid-cols-2">
           <div className="card-base p-6 sm:p-7">
             <div className="flex items-center gap-2">
               <Target className="h-5 w-5 text-violet-600" />
@@ -43,8 +60,9 @@ export default function CareerGuidanceSection() {
               </h3>
             </div>
             <p className="mt-2.5 text-sm leading-relaxed text-ink-600">
-              Lead with your strongest practical skills ({resume.skills.slice(0, 4).join(', ')}) and
-              pair each internship or project bullet with what you built and why it mattered.
+              {resume.skills.length > 0
+                ? `Lead with your strongest practical skills (${resume.skills.slice(0, 4).join(', ')}) and pair each internship or project bullet with what you built and why it mattered.`
+                : 'Add the tools and technologies you actually use. Recruiters scan the skills section first.'}
             </p>
             <div className="mt-4 border-t border-ink-100 pt-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-ink-600">
@@ -68,11 +86,7 @@ export default function CareerGuidanceSection() {
               </h3>
             </div>
             <p className="mt-3 rounded-2xl bg-ink-50 p-4 text-sm leading-relaxed text-ink-800">
-              &ldquo;I&rsquo;m {resume.fullName === 'Your Name' ? 'a Computer Science graduate' : resume.fullName}, focused on{' '}
-              {resume.targetRole} roles. I work with {resume.skills.slice(0, 3).join(', ')}, and{' '}
-              {resume.experience[0]
-                ? `recently gained hands-on experience as a ${resume.experience[0].role} at ${resume.experience[0].organization}.`
-                : 'have built hands-on projects demonstrating end-to-end problem solving.'}&rdquo;
+              &ldquo;{introPitch}&rdquo;
             </p>
           </div>
         </div>
@@ -112,6 +126,8 @@ export default function CareerGuidanceSection() {
             ))}
           </div>
         </div>
+        </>
+        )}
       </div>
     </section>
   );

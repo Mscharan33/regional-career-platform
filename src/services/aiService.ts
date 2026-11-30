@@ -8,6 +8,7 @@ import {
   IdeaAnalysis,
   LanguageCode,
   ResumeData,
+  JobMatch,
   ResumeEducation,
   ResumeExperience,
   ResumeFieldDiff,
@@ -55,10 +56,119 @@ const KNOWN_SKILLS = [
   'Figma',
   'Next.js',
   'Express',
+  'Power BI',
+  'Tableau',
+  'Tally',
+  'GST',
+  'MATLAB',
+  'AutoCAD',
+  'SolidWorks',
+  'Arduino',
   'Communication',
 ];
 
 const delay = (ms = 260) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A brand-new resume: every field empty. Nothing is pre-filled for the user. */
+export const EMPTY_RESUME: ResumeData = {
+  fullName: '',
+  targetRole: '',
+  email: '',
+  phone: '',
+  location: '',
+  summary: '',
+  skills: [],
+  education: [],
+  experience: [],
+  projects: [],
+  certifications: [],
+  languages: [],
+};
+
+export function isResumeEmpty(resume: ResumeData): boolean {
+  return (
+    !resume.fullName &&
+    !resume.summary &&
+    resume.skills.length === 0 &&
+    resume.education.length === 0 &&
+    resume.experience.length === 0 &&
+    resume.projects.length === 0
+  );
+}
+
+/** Best-effort job title from a pasted job description ("Hiring: Data Analyst", first short line…). */
+function detectJobTitle(jd: string): string {
+  const hiring = jd.match(
+    /(?:hiring|looking for|role|position|job title)\s*(?:an?|:|-)?\s*([A-Z][A-Za-z/&+.\- ]{2,40}?)(?=\s+(?:with|to|who|at|in|for)\b|[.,\n(]|$)/i
+  );
+  if (hiring?.[1]) return hiring[1].trim();
+  const firstLine = jd.split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? '';
+  return firstLine.length <= 40 && !/[.:]$/.test(firstLine) ? firstLine : '';
+}
+
+/**
+ * Demo-mode job tailoring (used when the AI is unavailable): reorders the student's own skills
+ * so job-relevant ones come first and reports matched/missing skills. Never adds JD skills.
+ */
+export function matchResumeToJob(
+  resume: ResumeData,
+  jobDescription: string
+): { resume: ResumeData; jobMatch: JobMatch | null } {
+  const jd = jobDescription.trim();
+  if (!jd) return { resume, jobMatch: null };
+
+  const required = extractSkillsFromText(jd);
+  const has = new Set(resume.skills.map((s) => s.toLowerCase()));
+  const matchedSkills = required.filter((s) => has.has(s.toLowerCase()));
+  const missingSkills = required.filter((s) => !has.has(s.toLowerCase()));
+  const jobTitle = detectJobTitle(jd);
+
+  const matchedLower = new Set(matchedSkills.map((s) => s.toLowerCase()));
+  const reordered = [
+    ...resume.skills.filter((s) => matchedLower.has(s.toLowerCase())),
+    ...resume.skills.filter((s) => !matchedLower.has(s.toLowerCase())),
+  ];
+
+  return {
+    resume: { ...resume, skills: reordered, targetRole: jobTitle || resume.targetRole },
+    jobMatch: {
+      jobTitle: jobTitle || resume.targetRole,
+      matchScore: required.length ? Math.round((matchedSkills.length / required.length) * 100) : 0,
+      matchedSkills,
+      missingSkills,
+      tip: missingSkills.length
+        ? `This job also asks for ${missingSkills.slice(0, 3).join(', ')}. Add them only after you have learned and used them.`
+        : required.length
+        ? 'You already have every skill this job lists. Mention them in your project bullets.'
+        : 'No specific skills were found in this job description.',
+    },
+  };
+}
+
+/** Words that mean "still learning" (en/te/hi/ta): skills in those sentences are not claimed. */
+const LEARNING_RE =
+  /\b(learning|currently learning|nerchukuntunna|nerchukuntunnanu|seekh raha|seekh rahi|sikh raha|kathukittu|katrukkondu)\b/i;
+
+const EMAIL_IN_TEXT_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+const PHONE_IN_TEXT_RE = /(?:\+?91[\s-]?)?([6-9]\d{4})[\s-]?(\d{5})\b/;
+
+function extractEmailFromText(text: string): string {
+  return text.match(EMAIL_IN_TEXT_RE)?.[0].toLowerCase() ?? '';
+}
+
+function extractPhoneFromText(text: string): string {
+  const m = text.match(PHONE_IN_TEXT_RE);
+  return m ? `+91 ${m[1]} ${m[2]}` : '';
+}
+
+/** Skills actually claimed: sentences that talk about "learning X" are skipped. */
+function extractClaimedSkills(text: string): string[] {
+  const claimed = text
+    .split(/[.!?\n।]+/)
+    .filter((sentence) => !LEARNING_RE.test(sentence))
+    .join('. ');
+  return extractSkillsFromText(claimed);
+}
 
 export const SAMPLE_EXISTING_RESUME: ResumeData = {
   fullName: 'Ananya Sharma',
@@ -98,6 +208,7 @@ export const SAMPLE_EXISTING_RESUME: ResumeData = {
         'Web portal enabling faculty to log attendance and export monthly summary reports.',
     },
   ],
+  certifications: [],
   languages: ['English', 'Hindi', 'Telugu'],
 };
 
@@ -111,9 +222,6 @@ function extractSkillsFromText(text: string): string[] {
     if (regex.test(lower)) {
       matched.push(skill);
     }
-  }
-  if (lower.includes('web development') && !matched.includes('HTML')) {
-    matched.push('HTML', 'CSS');
   }
   return Array.from(new Set(matched));
 }
@@ -129,7 +237,7 @@ function extractNameFromText(text: string): string {
         .join(' ');
     }
   }
-  return 'Your Name';
+  return '';
 }
 
 function extractEducationFromText(text: string): ResumeEducation[] {
@@ -157,15 +265,16 @@ function extractEducationFromText(text: string): ResumeEducation[] {
     degree = 'Diploma in Engineering';
   }
 
-  const instMatch = text.match(/(?:from|at)\s+([A-Z][A-Za-z0-9\s&.,-]{2,40})/);
+  // College = consecutive capitalised words after "from"/"at" (stops at "in 2025", punctuation, new lines).
+  const instMatch = text.match(/(?:from|at)[ \t]+([A-Z][A-Za-z&.-]*(?:[ \t]+[A-Z][A-Za-z&.-]*){0,5})/);
   const yearMatch = text.match(/\b(20\d{2})\b/);
 
   if (degree || instMatch) {
     list.push({
       id: 'edu-parsed-1',
-      degree: degree || 'Undergraduate Degree',
-      institution: instMatch?.[1]?.trim().replace(/[.,]$/, '') || 'Add College / University Name',
-      year: yearMatch?.[1] || 'Year TBD',
+      degree,
+      institution: instMatch?.[1]?.trim().replace(/[.,]$/, '') || '',
+      year: yearMatch?.[1] || '',
     });
   }
 
@@ -190,27 +299,16 @@ function extractExperienceFromText(text: string): ResumeExperience[] {
       ? 'Data & AI Intern'
       : 'Software Engineering Intern';
 
-    const durMatch = text.match(/(\d+\s*(?:month|months|week|weeks|year|years))/i);
+    const durMatch = text.match(/(\d+\s*(?:months?|weeks?|years?))/i);
     const orgMatch = text.match(/(?:interned at|internship at|worked at)\s+([A-Z][A-Za-z0-9\s&-]{2,32})/);
 
+    // Only what was said: no invented company, duration or achievements.
     experiences.push({
       id: 'exp-parsed-1',
       role,
-      organization: orgMatch?.[1]?.trim() || 'Add Company / Startup Name',
-      duration: durMatch?.[1] || 'Duration TBD',
-      highlights: [
-        isWeb
-          ? 'Developed and tested responsive web interfaces and backend integrations during the internship.'
-          : 'Contributed to production tasks, debugging, and team deliverables in an agile environment.',
-      ],
-    });
-  } else if (lower.includes('worked') || lower.includes('experience') || lower.includes('engineer')) {
-    experiences.push({
-      id: 'exp-parsed-1',
-      role: 'Junior Associate / Developer',
-      organization: 'Add Organization Name',
-      duration: 'Duration TBD',
-      highlights: ['Delivered core tasks and collaborated with cross-functional team members.'],
+      organization: orgMatch?.[1]?.trim() || '',
+      duration: durMatch?.[1] || '',
+      highlights: [],
     });
   }
 
@@ -223,34 +321,53 @@ function extractProjectsFromText(text: string): ResumeProject[] {
 
   if (lower.includes('project') || lower.includes('built a') || lower.includes('created a')) {
     const builtMatch = text.match(/(?:built|created|developed)\s+(?:a|an)\s+([^.,;]{4,60})/i);
-    projects.push({
-      id: 'proj-parsed-1',
-      name: builtMatch?.[1]
-        ? builtMatch[1].replace(/\b\w/g, (c) => c.toUpperCase())
-        : 'Academic / Personal Project',
-      techStack: extractSkillsFromText(text).slice(0, 4).join(', ') || 'Add Tech Stack',
-      description: 'Designed and implemented core features to solve a practical user problem.',
-    });
+    const name = builtMatch?.[1] ? builtMatch[1].trim().replace(/\b\w/g, (c) => c.toUpperCase()) : '';
+    if (name) {
+      projects.push({
+        id: 'proj-parsed-1',
+        name,
+        techStack: '',
+        description: '',
+      });
+    }
   }
   return projects;
+}
+
+/** Certificates the student mentioned (NPTEL, Coursera, "certificate in …"), kept as said. */
+function extractCertificationsFromText(text: string): string[] {
+  const out: string[] = [];
+  for (const sentence of text.split(/(?<!\d)[.!?]+|[\r\n]+/)) {
+    const s = sentence.trim();
+    if (!/(certificat|nptel|coursera|udemy|swayam|google certified|aws certified|hackerrank)/i.test(s)) continue;
+    if (LEARNING_RE.test(s)) continue;
+    const cleaned = s
+      .replace(/^(i\s+(have\s+)?(completed|done|got|did|earned)\s+(an?\s+|the\s+)?)/i, '')
+      .replace(/\s+/g, ' ')
+      .slice(0, 100);
+    if (cleaned) out.push(cleaned.charAt(0).toUpperCase() + cleaned.slice(1));
+  }
+  return Array.from(new Set(out)).slice(0, 6);
 }
 
 export function buildFollowUpQuestions(resume: ResumeData): CareerFollowUpQuestion[] {
   const questions: CareerFollowUpQuestion[] = [];
 
-  if (resume.fullName === 'Your Name' || !resume.email.includes('@') || resume.location.startsWith('Add')) {
+  if (isResumeEmpty(resume)) return questions;
+
+  if (!resume.fullName || !resume.email.includes('@') || !resume.location || !resume.phone) {
     questions.push({
       id: 'fq-contact',
       field: 'contact',
-      question: 'What full name, city, and email should appear at the top of your resume?',
-      placeholder: 'e.g., Rahul Verma, Bengaluru, rahul.verma@email.com',
+      question: 'What full name, city, phone and email should appear at the top of your resume?',
+      placeholder: 'e.g., Rahul Verma, Bengaluru, 98480 22338, rahul.verma@gmail.com',
       answered: false,
     });
   }
 
   const needsCollege =
     resume.education.length === 0 ||
-    resume.education.some((e) => e.institution.startsWith('Add') || e.year === 'Year TBD');
+    resume.education.some((e) => !e.institution || !e.year);
   if (needsCollege) {
     questions.push({
       id: 'fq-edu',
@@ -271,12 +388,12 @@ export function buildFollowUpQuestions(resume: ResumeData): CareerFollowUpQuesti
     });
   }
 
-  if (resume.experience.some((e) => e.organization.startsWith('Add') || e.duration === 'Duration TBD')) {
+  if (resume.experience.some((e) => !e.organization || !e.duration || e.highlights.length === 0)) {
     questions.push({
       id: 'fq-exp',
       field: 'experience',
-      question: 'What was the company name, duration, and one key outcome of your internship?',
-      placeholder: 'e.g., 3 months at Nimbus Labs, built customer dashboard APIs',
+      question: 'What was the company name, how long was the internship, and what did you work on?',
+      placeholder: 'e.g., TechNova Solutions, 2 months, built landing pages in React',
       answered: false,
     });
   }
@@ -286,8 +403,9 @@ export function buildFollowUpQuestions(resume: ResumeData): CareerFollowUpQuesti
 
 export function analyzeResumeSuggestions(resume: ResumeData): ResumeSuggestion[] {
   const suggestions: ResumeSuggestion[] = [];
+  if (isResumeEmpty(resume)) return suggestions;
 
-  if (resume.fullName === 'Your Name' || !resume.email.includes('@')) {
+  if (!resume.fullName || !resume.email.includes('@') || !resume.phone) {
     suggestions.push({
       id: 'sug-contact',
       title: 'Complete your contact header',
@@ -311,8 +429,8 @@ export function analyzeResumeSuggestions(resume: ResumeData): ResumeSuggestion[]
   if (!hasMetrics) {
     suggestions.push({
       id: 'sug-metrics',
-      title: 'Include measurable outcomes',
-      detail: 'Add numbers to your internship or project bullets (e.g., "reduced load time by 30%" or "served 200+ students").',
+      title: 'Include measurable outcomes (only real ones)',
+      detail: 'If you know a real result — how many people used it, time saved, marks or rank — add it to your bullets. Never guess numbers.',
       priority: 'medium',
     });
   }
@@ -343,20 +461,45 @@ export async function generateProfessionalSummary(
   tone: 'fresher' | 'impact' | 'concise' = 'impact'
 ): Promise<string> {
   await delay(200);
-  const edu = resume.education[0]?.degree || 'Computer Science graduate';
-  const topSkills = resume.skills.slice(0, 4).join(', ') || 'modern software tools';
-  const hasExp = resume.experience.length > 0;
-  const expPhrase = hasExp
-    ? `with practical ${resume.experience[0].role.toLowerCase()} experience`
-    : 'with hands-on academic project experience';
+  // Built only from facts already in the resume — no claims the student didn't make.
+  const edu = resume.education[0];
+  const skills = resume.skills.slice(0, 4).join(', ');
+  const exp = resume.experience[0];
+  const project = resume.projects[0];
 
-  if (tone === 'concise') {
-    return `${edu} ${expPhrase} in ${topSkills}. Focused on writing clean, maintainable code and delivering practical solutions.`;
-  }
-  if (tone === 'fresher') {
-    return `Motivated ${edu} skilled in ${topSkills}. Eager to contribute to real-world engineering teams, learn quickly, and build dependable user-focused applications.`;
-  }
-  return `Results-driven ${resume.targetRole} and ${edu} ${expPhrase}. Proficient in ${topSkills}, with a track record of translating requirements into reliable, user-friendly software.`;
+  const who = edu?.degree ? `${edu.degree} graduate${edu.year ? ` (${edu.year})` : ''}` : '';
+  const skillPart = skills ? `skilled in ${skills}` : '';
+  // "Web Development Intern" → "a 3-month web development internship"
+  const expWhat = exp?.role
+    ? /intern$/i.test(exp.role)
+      ? `${exp.role.replace(/\s*intern$/i, '').toLowerCase()} internship`.trim()
+      : `role as ${exp.role}`
+    : 'internship';
+  const expPart = exp
+    ? `Completed a ${exp.duration ? `${exp.duration} ` : ''}${expWhat}${exp.organization ? ` at ${exp.organization}` : ''}.`
+    : '';
+  const projectPart = project?.name ? `Built ${project.name}.` : '';
+  const goal = resume.targetRole ? `Seeking an entry-level ${resume.targetRole} role.` : '';
+
+  const opener = [who, skillPart].filter(Boolean).join(' ');
+  if (!opener && !expPart && !projectPart) return '';
+  const first = opener ? `${opener.charAt(0).toUpperCase()}${opener.slice(1)}.` : '';
+
+  if (tone === 'concise') return [first, goal].filter(Boolean).join(' ');
+  if (tone === 'fresher') return [first, projectPart, expPart, goal].filter(Boolean).join(' ');
+  return [first, expPart, projectPart, goal].filter(Boolean).join(' ');
+}
+
+/** Target role only when the speaker asked for a job ("… job kavali / chahiye / venum / role"). */
+function detectTargetRole(lower: string, skills: string[]): string {
+  if (!/\b(job|role|position|kavali|chahiye|venum|looking for)\b/.test(lower)) return '';
+  if (/data\s*(analyst|analytics)/.test(lower)) return 'Data Analyst';
+  if (/(web|frontend|front-end|full\s*stack)/.test(lower)) return 'Web Developer';
+  if (/(accountant|accounts)/.test(lower)) return 'Accountant';
+  if (/(customer support|bpo|voice process)/.test(lower)) return 'Customer Support Executive';
+  if (/(embedded)/.test(lower)) return 'Embedded Systems Engineer';
+  if (/(software|developer|programmer)/.test(lower) || skills.length > 0) return 'Software Developer';
+  return '';
 }
 
 export async function parseCareerInput(
@@ -374,48 +517,29 @@ export async function parseCareerInput(
   };
 }> {
   await delay(320);
+  void outputLanguage; // Demo parser writes English only; kept for API parity with the AI parser.
   const trimmed = inputText.trim();
-  const skills = extractSkillsFromText(trimmed);
+  const skills = extractClaimedSkills(trimmed);
   const education = extractEducationFromText(trimmed);
   const experience = extractExperienceFromText(trimmed);
   const projects = extractProjectsFromText(trimmed);
   const fullName = extractNameFromText(trimmed);
+  const targetRole = detectTargetRole(trimmed.toLowerCase(), skills);
 
-  const lower = trimmed.toLowerCase();
-  let targetRole = 'Software Developer';
-  if (lower.includes('web') || skills.includes('React') || skills.includes('HTML')) {
-    targetRole = 'Web Developer';
-  } else if (lower.includes('data') || lower.includes('ml')) {
-    targetRole = 'Data / Python Developer';
-  } else if (lower.includes('java') && skills.includes('SQL')) {
-    targetRole = 'Backend / Software Engineer';
-  }
-
-  const langOpt = getLanguageByCode(outputLanguage);
-  const resumeLanguages = Array.from(new Set(['English', langOpt.name]));
-
+  // Only what was actually said. Missing details stay empty and become follow-up questions.
   const draft: ResumeData = {
     fullName,
     targetRole,
-    email: fullName !== 'Your Name' ? `${fullName.toLowerCase().replace(/\s+/g, '.')}@email.com` : 'your.email@example.com',
-    phone: '+91 98xxxxxx00',
-    location: 'Add City, India',
+    email: extractEmailFromText(trimmed),
+    phone: extractPhoneFromText(trimmed),
+    location: '',
     summary: '',
-    skills: skills.length > 0 ? skills : ['Communication', 'Problem Solving'],
-    education:
-      education.length > 0
-        ? education
-        : [
-            {
-              id: 'edu-default',
-              degree: 'Add Your Degree (e.g., B.Tech in Computer Science)',
-              institution: 'Add College / University Name',
-              year: 'Year TBD',
-            },
-          ],
+    skills,
+    education,
     experience,
     projects,
-    languages: resumeLanguages,
+    certifications: extractCertificationsFromText(trimmed),
+    languages: [],
   };
 
   draft.summary = await generateProfessionalSummary(draft, 'impact');
@@ -464,15 +588,19 @@ export async function applyCareerFollowUp(
   };
 
   if (question.field === 'contact') {
-    const emailMatch = ans.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-    if (emailMatch) next.email = emailMatch[0];
+    const email = extractEmailFromText(ans);
+    const phone = extractPhoneFromText(ans);
+    if (email) next.email = email;
+    if (phone) next.phone = phone;
+    // Remaining comma-separated words: "Name, City" (only text parts, never digits/emails).
     const parts = ans
-      .replace(emailMatch?.[0] ?? '', '')
+      .replace(EMAIL_IN_TEXT_RE, '')
       .split(',')
       .map((s) => s.trim())
-      .filter(Boolean);
-    if (parts[0]) next.fullName = parts[0];
-    if (parts[1]) next.location = parts[1];
+      .filter((s) => s && !/\d{3,}/.test(s));
+    if (parts[0] && !next.fullName) next.fullName = parts[0];
+    else if (parts[0] && next.fullName && !next.location) next.location = parts[0];
+    if (parts[1] && !next.location) next.location = parts[1];
   } else if (question.field === 'education') {
     const yearMatch = ans.match(/\b(20\d{2})\b/);
     const cleanInst = ans.replace(/\b(20\d{2})\b/, '').replace(/[,-]+$/, '').trim();
@@ -482,22 +610,22 @@ export async function applyCareerFollowUp(
     } else {
       next.education.push({
         id: `edu-${Date.now()}`,
-        degree: 'B.Tech in Computer Science',
+        degree: extractEducationFromText(ans)[0]?.degree || '',
         institution: cleanInst || ans,
-        year: yearMatch?.[1] || '2025',
+        year: yearMatch?.[1] || '',
       });
     }
   } else if (question.field === 'projects') {
-    const foundSkills = extractSkillsFromText(ans);
+    const foundSkills = extractClaimedSkills(ans);
     next.skills = Array.from(new Set([...next.skills, ...foundSkills]));
     next.projects.push({
       id: `proj-${Date.now()}`,
-      name: ans.split(/[.,\-:]/)[0].trim().slice(0, 52) || 'Key Project',
-      techStack: foundSkills.join(', ') || next.skills.slice(0, 3).join(', '),
+      name: ans.split(/[.,\-:]/)[0].trim().slice(0, 52),
+      techStack: foundSkills.join(', '),
       description: ans,
     });
   } else if (question.field === 'experience') {
-    const durMatch = ans.match(/(\d+\s*(?:month|months|week|weeks|year|years))/i);
+    const durMatch = ans.match(/(\d+\s*(?:months?|weeks?|years?))/i);
     if (next.experience.length > 0) {
       if (durMatch) next.experience[0].duration = durMatch[1];
       const orgCandidate = ans.replace(durMatch?.[1] ?? '', '').split(',')[0].trim();
@@ -506,11 +634,12 @@ export async function applyCareerFollowUp(
       }
       next.experience[0].highlights = [ans, ...next.experience[0].highlights.slice(0, 1)];
     } else {
+      const orgCandidate = ans.replace(durMatch?.[1] ?? '', '').split(',')[0].trim();
       next.experience.push({
         id: `exp-${Date.now()}`,
-        role: 'Intern',
-        organization: 'Organization',
-        duration: durMatch?.[1] || '3 months',
+        role: /intern/i.test(ans) ? 'Intern' : '',
+        organization: orgCandidate.length > 2 ? orgCandidate.replace(/^at\s+/i, '') : '',
+        duration: durMatch?.[1] || '',
         highlights: [ans],
       });
     }
@@ -537,56 +666,37 @@ export async function parseUploadedResumeText(rawText: string): Promise<ResumeDa
     .filter(Boolean);
 
   if (lines.length === 0) {
-    return { ...SAMPLE_EXISTING_RESUME };
+    return { ...EMPTY_RESUME };
   }
 
-  const emailMatch = rawText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-  const phoneMatch = rawText.match(/(?:\+91[\s-]?)?\d{10}/);
-  const skills = extractSkillsFromText(rawText);
-  const education = extractEducationFromText(rawText);
-  const experience = extractExperienceFromText(rawText);
-  const projects = extractProjectsFromText(rawText);
-
-  const firstLine = lines[0]?.length <= 45 ? lines[0] : 'Candidate Profile';
+  // Keep only what is actually in the uploaded text — never fill gaps with sample values.
+  const firstLine = lines[0].length <= 45 && !lines[0].includes('@') && !/\d{5,}/.test(lines[0]) ? lines[0] : '';
+  // Second line is a job title only if it looks like one (no years, no degree/college words).
+  const secondLine =
+    lines[1] &&
+    lines[1].length <= 50 &&
+    !lines[1].includes('@') &&
+    !/\d{4,}/.test(lines[1]) &&
+    !/\b(b\.?tech|b\.?e|b\.?sc|b\.?com|bca|mca|mba|degree|university|college|school)\b/i.test(lines[1])
+      ? lines[1]
+      : '';
 
   return {
-    fullName: firstLine.includes('@') ? 'Candidate Profile' : firstLine,
-    targetRole:
-      lines[1] && lines[1].length <= 50 && !lines[1].includes('@')
-        ? lines[1]
-        : 'Software & Web Professional',
-    email: emailMatch?.[0] || 'candidate@email.com',
-    phone: phoneMatch?.[0] || '+91 98xxxxxx00',
-    location: rawText.match(/\b(Hyderabad|Bengaluru|Bangalore|Pune|Chennai|Mumbai|Delhi|Kolkata)\b/i)?.[0] || 'India',
-    summary:
-      lines.find((l) => l.length > 65) ||
-      'Professional seeking opportunities to apply technical and problem-solving skills.',
-    skills: skills.length > 0 ? skills : ['Python', 'SQL', 'Communication'],
-    education:
-      education.length > 0
-        ? education
-        : [
-            {
-              id: 'edu-upload-1',
-              degree: 'Graduate Degree',
-              institution: 'University / College',
-              year: '2024',
-            },
-          ],
-    experience:
-      experience.length > 0
-        ? experience
-        : [
-            {
-              id: 'exp-upload-1',
-              role: 'Team Contributor / Intern',
-              organization: 'Prior Organization',
-              duration: '3 months',
-              highlights: ['Supported project implementation and team deliverables.'],
-            },
-          ],
-    projects,
-    languages: ['English'],
+    fullName: firstLine,
+    targetRole: secondLine,
+    email: extractEmailFromText(rawText),
+    phone: extractPhoneFromText(rawText),
+    location:
+      rawText.match(
+        /\b(Hyderabad|Bengaluru|Bangalore|Pune|Chennai|Mumbai|Delhi|Kolkata|Vijayawada|Visakhapatnam|Warangal|Tirupati|Madurai|Coimbatore|Lucknow|Jaipur|Indore)\b/i
+      )?.[0] || '',
+    summary: lines.find((l) => l.length > 65) || '',
+    skills: extractSkillsFromText(rawText),
+    education: extractEducationFromText(rawText),
+    experience: extractExperienceFromText(rawText),
+    projects: extractProjectsFromText(rawText),
+    certifications: extractCertificationsFromText(rawText),
+    languages: [],
   };
 }
 
@@ -608,12 +718,16 @@ export async function proposeResumeUpdate(
   };
 
   const diffs: ResumeFieldDiff[] = [];
+  // Details we need before we can make a change — never filled with guesses.
+  const needs: string[] = [];
 
-  // 1. Skills update
-  const newSkills = extractSkillsFromText(cmd);
-  if (lower.includes('skill') || newSkills.length > 0) {
-    const skillsToAdd = newSkills.length > 0 ? newSkills : ['React', 'Node.js'];
-    const addedOnly = skillsToAdd.filter(
+  // 1. Skills update — only skills the user actually named.
+  const newSkills = extractClaimedSkills(cmd);
+  if (lower.includes('skill') && newSkills.length === 0) {
+    needs.push('Which skills should I add? e.g. "Add Python and SQL"');
+  }
+  if (newSkills.length > 0) {
+    const addedOnly = newSkills.filter(
       (s) => !proposed.skills.some((existingSkill) => existingSkill.toLowerCase() === s.toLowerCase())
     );
     if (addedOnly.length > 0) {
@@ -628,89 +742,104 @@ export async function proposeResumeUpdate(
     }
   }
 
-  // 2. Internship / experience addition
+  // 2. Internship / experience — added only with the company the user named.
   if (lower.includes('internship') || lower.includes('experience') || lower.includes('worked at')) {
-    const durMatch = cmd.match(/(\d+\s*(?:month|months|year|years))/i);
-    const orgMatch = cmd.match(/(?:at|with)\s+([A-Z][A-Za-z0-9\s&-]{2,30})/);
-    const role = lower.includes('react') || lower.includes('frontend')
-      ? 'Frontend Development Intern'
-      : lower.includes('full')
-      ? 'Full-Stack Web Intern'
-      : 'Recent Software / Web Intern';
-    const newExp: ResumeExperience = {
-      id: `exp-added-${Date.now()}`,
-      role,
-      organization: orgMatch?.[1]?.trim() || 'Tech Startup (Recent Internship)',
-      duration: durMatch?.[1] || '3 months',
-      highlights: [
-        cmd.length > 45
-          ? cmd
-          : 'Built and shipped production features, collaborated on REST APIs, and improved UI responsiveness.',
-      ],
-    };
-    const beforeExp =
-      proposed.experience.length > 0
-        ? proposed.experience.map((e) => `${e.role} (${e.organization})`).join('; ')
-        : 'No internship listed';
-    proposed.experience = [newExp, ...proposed.experience];
-    diffs.push({
-      section: 'Experience',
-      action: 'added',
-      before: beforeExp,
-      after: `${newExp.role} at ${newExp.organization} (${newExp.duration}) + preserved ${existing.experience.length} prior entry(s)`,
-    });
+    const durMatch = cmd.match(/(\d+\s*(?:months?|weeks?|years?))/i);
+    const orgMatch = cmd.match(/(?:\bat|\bwith|\bin)\s+([A-Z][A-Za-z0-9&.-]*(?:\s+[A-Z][A-Za-z0-9&.-]*){0,4})/);
+    const roleMatch = cmd.match(/\b([A-Za-z-]+(?:\s+[A-Za-z-]+)?)\s+intern(?:ship)?\b/i);
+    const organization = orgMatch?.[1]?.trim() ?? '';
+    if (!organization) {
+      needs.push(
+        'Which company was the internship with, how long, and what did you do? e.g. "Add internship at Infosys for 2 months, built dashboards in Power BI"'
+      );
+    } else {
+      const roleWord = roleMatch?.[1]?.trim();
+      const role =
+        roleWord && !/^(my|the|an?|latest|recent|add)$/i.test(roleWord)
+          ? `${roleWord.replace(/\b\w/g, (c) => c.toUpperCase())} Intern`
+          : 'Intern';
+      const detail = cmd.split(/[,;]/).slice(1).join(',').trim();
+      const newExp: ResumeExperience = {
+        id: `exp-added-${Date.now()}`,
+        role,
+        organization,
+        duration: durMatch?.[1] ?? '',
+        highlights: detail.length > 12 ? [detail.charAt(0).toUpperCase() + detail.slice(1)] : [],
+      };
+      const beforeExp =
+        proposed.experience.length > 0
+          ? proposed.experience.map((e) => `${e.role} (${e.organization})`).join('; ')
+          : 'No internship listed';
+      proposed.experience = [newExp, ...proposed.experience];
+      diffs.push({
+        section: 'Experience',
+        action: 'added',
+        before: beforeExp,
+        after: `${newExp.role} at ${newExp.organization}${newExp.duration ? ` (${newExp.duration})` : ''} + kept ${existing.experience.length} existing entr${existing.experience.length === 1 ? 'y' : 'ies'}`,
+      });
+      if (!newExp.duration || newExp.highlights.length === 0) {
+        needs.push('Add how long the internship was and what you worked on, so recruiters see the impact.');
+      }
+    }
   }
 
-  // 3. Project addition
-  if (lower.includes('project') || lower.includes('built') || lower.includes('app')) {
-    const projectSkills = extractSkillsFromText(cmd);
-    const newProject: ResumeProject = {
-      id: `proj-added-${Date.now()}`,
-      name:
-        cmd.length > 36
-          ? 'Latest Voice-Added Project'
-          : cmd.replace(/^add\s+(?:my\s+)?(?:latest\s+)?project[:\s-]*/i, '').trim() || 'Full-Stack Portfolio Application',
-      techStack:
-        projectSkills.length > 0
-          ? projectSkills.join(', ')
-          : proposed.skills.slice(0, 4).join(', '),
-      description:
-        cmd.length > 42
-          ? cmd
-          : 'Designed and implemented an end-to-end application with clean UI, structured API endpoints, and database persistence.',
-    };
-    const beforeProj =
-      proposed.projects.length > 0
-        ? proposed.projects.map((p) => p.name).join(', ')
-        : 'No projects listed';
-    proposed.projects = [newProject, ...proposed.projects];
-    diffs.push({
-      section: 'Projects',
-      action: 'added',
-      before: beforeProj,
-      after: `${newProject.name} (${newProject.techStack}) + preserved existing projects`,
-    });
+  // 3. Project — added only with a name the user gave ("add project <name>, <what it does>").
+  if (lower.includes('project')) {
+    const nameMatch = cmd.match(/project(?:\s+(?:called|named))?[:\s-]+([^,.;]{3,60})/i);
+    const rawName = nameMatch?.[1]?.trim() ?? '';
+    const name = /^(my|the|latest|new|recent)?\s*$/i.test(rawName) ? '' : rawName;
+    if (!name) {
+      needs.push('What is the project called and what does it do? e.g. "Add project Expense Tracker, built with React and Firebase"');
+    } else {
+      const projectSkills = extractClaimedSkills(cmd);
+      const detail = cmd.split(/[,;]/).slice(1).join(',').trim();
+      const newProject: ResumeProject = {
+        id: `proj-added-${Date.now()}`,
+        name: name.replace(/\b\w/g, (c) => c.toUpperCase()),
+        techStack: projectSkills.join(', '),
+        description: detail.length > 12 ? detail.charAt(0).toUpperCase() + detail.slice(1) : '',
+      };
+      const beforeProj =
+        proposed.projects.length > 0 ? proposed.projects.map((p) => p.name).join(', ') : 'No projects listed';
+      proposed.projects = [newProject, ...proposed.projects];
+      diffs.push({
+        section: 'Projects',
+        action: 'added',
+        before: beforeProj,
+        after: `${newProject.name}${newProject.techStack ? ` (${newProject.techStack})` : ''} + kept existing projects`,
+      });
+    }
   }
 
-  // 4. Summary strengthening
-  if (lower.includes('summary') || lower.includes('stronger') || lower.includes('bio') || diffs.length === 0) {
+  // 4. Summary — rewritten only when asked, and only from facts already in the resume.
+  if (lower.includes('summary') || lower.includes('stronger') || lower.includes('bio')) {
     const beforeSummary = proposed.summary;
-    const strengthened = await generateProfessionalSummary(proposed, 'impact');
-    proposed.summary =
-      strengthened === beforeSummary
-        ? `Impact-oriented ${proposed.targetRole} skilled in ${proposed.skills.slice(0, 5).join(', ')}. Proven ability to build responsive interfaces, collaborate in agile teams, and deliver reliable software solutions.`
-        : strengthened;
-    diffs.push({
-      section: 'Professional Summary',
-      action: 'updated',
-      before: beforeSummary,
-      after: proposed.summary,
-    });
+    const rewritten = await generateProfessionalSummary(proposed, 'impact');
+    if (rewritten && rewritten !== beforeSummary) {
+      proposed.summary = rewritten;
+      diffs.push({
+        section: 'Professional Summary',
+        action: 'updated',
+        before: beforeSummary || 'No summary yet',
+        after: proposed.summary,
+      });
+    } else if (!rewritten) {
+      needs.push('Add your education, skills or a project first — the summary is written only from your real details.');
+    }
   }
+
+  if (diffs.length === 0 && needs.length === 0) {
+    needs.push('Try a specific command, e.g. "Add Python and SQL", "Add internship at TCS for 2 months", or "Make my summary stronger".');
+  }
+
+  const changeText =
+    diffs.length > 0
+      ? `Prepared ${diffs.length} change${diffs.length > 1 ? 's' : ''}; everything else stays exactly as it was.`
+      : 'No changes yet.';
 
   return {
     command: cmd,
-    summaryOfChanges: `Prepared ${diffs.length} targeted update${diffs.length > 1 ? 's' : ''} while preserving all existing resume records.`,
+    summaryOfChanges: [changeText, ...needs].join(' '),
     diffs,
     proposedResume: proposed,
   };

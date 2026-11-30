@@ -9,14 +9,14 @@ import {
   Mic,
 } from 'lucide-react';
 import { usePendulum } from '@/context/PendulumContext';
-import { parseUploadedResumeText, SAMPLE_EXISTING_RESUME } from '@/services/aiService';
+import { isResumeEmpty, parseUploadedResumeText, SAMPLE_EXISTING_RESUME } from '@/services/aiService';
 import { useVoiceAssistant } from '@/hooks/useVoiceAssistant';
 
 const QUICK_UPDATE_COMMANDS = [
-  'Add my recent internship experience.',
-  'Update my technical skills with React and Node.js.',
+  'Add Python and SQL to my skills.',
+  'Add internship at Infosys for 2 months, built sales dashboards in Power BI.',
+  'Add project Expense Tracker, a budgeting app built with React and Firebase.',
   'Make my professional summary stronger.',
-  'Add my latest project.',
 ];
 
 export default function ResumeUpdater() {
@@ -111,7 +111,7 @@ export default function ResumeUpdater() {
           </p>
         </div>
 
-        <div className="mt-12 grid gap-6 lg:grid-cols-2">
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
           {/* Left: Upload & Speak Update Command */}
           <div className="card-base flex flex-col gap-5 p-6 sm:p-7">
             <div>
@@ -175,8 +175,15 @@ export default function ResumeUpdater() {
 
               <div className="mt-3 rounded-xl bg-ink-50 px-3.5 py-2.5 text-xs text-ink-700">
                 <span className="font-semibold text-ink-900">Active resume:</span>{' '}
-                {resume.fullName} · {resume.targetRole} · {resume.skills.length} skills ·{' '}
-                {resume.experience.length} experience · {resume.projects.length} project(s)
+                {isResumeEmpty(resume) ? (
+                  'none yet. Upload, paste, or load the sample resume, or build one above by speaking.'
+                ) : (
+                  <>
+                    {resume.fullName || 'Unnamed'}
+                    {resume.targetRole ? ` · ${resume.targetRole}` : ''} · {resume.skills.length} skills ·{' '}
+                    {resume.experience.length} experience · {resume.projects.length} project(s)
+                  </>
+                )}
               </div>
             </div>
 
@@ -211,7 +218,7 @@ export default function ResumeUpdater() {
                   setText(e.target.value);
                 }}
                 rows={3}
-                placeholder='Say or type: "Update my technical skills with React and Node.js."'
+                placeholder='Say or type: "Add internship at TCS for 2 months, built a billing dashboard."'
                 className="mt-3 w-full rounded-2xl border border-ink-200 bg-white p-3.5 text-sm text-ink-900 outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-100"
               />
 
@@ -309,7 +316,7 @@ export default function ResumeUpdater() {
               )}
             </div>
 
-            {updateProposal && (
+            {updateProposal && updateProposal.diffs.length > 0 && (
               <div className="mt-5 flex flex-wrap gap-3 border-t border-ink-100 pt-4">
                 <button
                   type="button"

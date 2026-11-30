@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Mic, Square, RotateCcw, AlertCircle, Sparkles, Globe, CheckCircle2 } from 'lucide-react';
 import { SUPPORTED_LANGUAGES, getLanguageByCode } from '@/data/languages';
 import { useVoiceAssistant } from '@/hooks/useVoiceAssistant';
@@ -18,6 +19,10 @@ interface VoiceAssistantProps {
   samplePrompts?: Array<{ label: string; text: string }>;
   title?: string;
   subtitle?: string;
+  /** Extra inputs rendered just above the primary action (e.g. a job description box). */
+  extraContent?: ReactNode;
+  /** Show the "Output" language picker (hidden for resumes, which are always English). */
+  showOutputLanguage?: boolean;
 }
 
 export default function VoiceAssistant({
@@ -35,6 +40,8 @@ export default function VoiceAssistant({
   samplePrompts = [],
   title = 'Speak naturally or type below',
   subtitle,
+  extraContent,
+  showOutputLanguage = true,
 }: VoiceAssistantProps) {
   const isCareer = mode === 'career';
 
@@ -72,7 +79,8 @@ export default function VoiceAssistant({
   return (
     <div className="card-base flex flex-col gap-5 p-6 sm:p-7">
       {/* Header + Separate Input / Output Language Selectors */}
-      <div className="flex flex-col gap-3 border-b border-ink-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Title on its own row; language selectors on the row below (avoids a cramped title column). */}
+      <div className="flex flex-col gap-3 border-b border-ink-100 pb-4">
         <div>
           <h3 className="font-display text-lg font-bold text-ink-900">{title}</h3>
           {subtitle && <p className="mt-1 text-sm text-ink-600 text-pretty">{subtitle}</p>}
@@ -96,6 +104,7 @@ export default function VoiceAssistant({
             </select>
           </label>
 
+          {showOutputLanguage && (
           <label className="flex items-center gap-1.5 rounded-full border border-ink-200 bg-ink-50 px-3 py-1.5 text-xs font-medium text-ink-700">
             <span className="text-ink-600">Output:</span>
             <select
@@ -111,6 +120,7 @@ export default function VoiceAssistant({
               ))}
             </select>
           </label>
+          )}
         </div>
       </div>
 
@@ -265,6 +275,8 @@ export default function VoiceAssistant({
           </div>
         </div>
       )}
+
+      {extraContent}
 
       {/* Primary Action */}
       <button

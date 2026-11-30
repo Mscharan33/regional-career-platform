@@ -1,19 +1,38 @@
 import { useState } from 'react';
 import {
-  Printer,
   Download,
   Plus,
   X,
   Lightbulb,
   Wand2,
   CheckCircle2,
+  Eye,
+  Pencil,
+  FileDown,
 } from 'lucide-react';
 import { usePendulum } from '@/context/PendulumContext';
+import { isResumeEmpty } from '@/services/aiService';
+import { downloadResumePdf } from '@/services/resumePdf';
+import { buildResumeLayout, hasWorkExperience, resumeFileName } from '@/services/resumeLayout';
+import ResumeDocument from '@/components/career/ResumeDocument';
 
 export default function ResumePreviewSection() {
   const { resume, setResume, careerSuggestions, regenerateSummary } = usePendulum();
   const [newSkill, setNewSkill] = useState('');
   const [summaryTone, setSummaryTone] = useState<'impact' | 'fresher' | 'concise'>('impact');
+  const [view, setView] = useState<'resume' | 'edit'>('resume');
+  const [newCert, setNewCert] = useState('');
+  const showExperience = hasWorkExperience(resume);
+
+  const addCert = () => {
+    const c = newCert.trim();
+    if (!c) return;
+    if (!resume.certifications.some((x) => x.toLowerCase() === c.toLowerCase())) {
+      updateField('certifications', [...resume.certifications, c]);
+    }
+    setNewCert('');
+  };
+  const [pdfBusy, setPdfBusy] = useState(false);
 
   const updateField = <K extends keyof typeof resume>(key: K, val: (typeof resume)[K]) => {
     setResume({ ...resume, [key]: val });
@@ -40,40 +59,43 @@ export default function ResumePreviewSection() {
     await regenerateSummary(tone);
   };
 
-  const handlePrintPdf = () => {
-    window.print();
+  const handleDownloadPdf = async () => {
+    setPdfBusy(true);
+    try {
+      await downloadResumePdf(resume);
+    } catch {
+      // jsPDF failed to load (offline?): fall back to the browser's print dialog for the clean view.
+      setView('resume');
+      setTimeout(() => window.print(), 50);
+    } finally {
+      setPdfBusy(false);
+    }
   };
 
   const handleDownloadTxt = () => {
+    // Same content and order as the on-screen resume and the PDF.
+    const layout = buildResumeLayout(resume);
     const lines = [
-      resume.fullName,
-      resume.targetRole,
-      `${resume.email} | ${resume.phone} | ${resume.location}`,
-      '',
-      'PROFESSIONAL SUMMARY',
-      resume.summary,
-      '',
-      'TECHNICAL SKILLS',
-      resume.skills.join(', '),
-      '',
-      'EDUCATION',
-      ...resume.education.map((e) => `${e.degree} — ${e.institution} (${e.year})`),
-      '',
-      'EXPERIENCE',
-      ...resume.experience.flatMap((exp) => [
-        `${exp.role} | ${exp.organization} (${exp.duration})`,
-        ...exp.highlights.map((h) => `  • ${h}`),
+      layout.name.toUpperCase(),
+      ...(layout.headline ? [layout.headline] : []),
+      ...(layout.contact.length ? [layout.contact.join(' | ')] : []),
+      ...layout.sections.flatMap((s) => [
+        '',
+        s.heading.toUpperCase(),
+        ...(s.text ? [s.text] : []),
+        ...(s.entries ?? []).flatMap((e) => [
+          [e.primary, e.right].filter(Boolean).join(' | '),
+          ...(e.secondary ? [e.secondary] : []),
+          ...e.bullets.map((b) => `  - ${b}`),
+        ]),
       ]),
-      '',
-      'PROJECTS',
-      ...resume.projects.map((p) => `${p.name} [${p.techStack}] — ${p.description}`),
     ];
 
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${resume.fullName.toLowerCase().replace(/\s+/g, '-') || 'pendulum'}-resume.txt`;
+    a.download = resumeFileName(resume, 'txt');
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -87,15 +109,63 @@ export default function ResumePreviewSection() {
               Review, edit &amp; download your resume
             </h2>
             <p className="mt-2 max-w-[65ch] text-sm text-ink-600 text-pretty sm:text-base">
-              Click any field inside the resume sheet to edit directly, tune your summary tone, or
-              export to PDF.
+              A clean, single-column, ATS-friendly resume. Switch to <strong>Edit</strong> to change
+              any detail, then download a text-based PDF that applicant tracking systems can read.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
-            <button type="button" onClick={handlePrintPdf} className="btn-violet !px-5 !py-2.5">
-              <Printer className="h-4 w-4" />
-              Save / Print PDF
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div
+              role="radiogroup"
+              aria-label="Do you have work or internship experience?"
+              className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-white p-1 pl-3"
+              title="No = fresher resume: Certifications replace the Experience section"
+            >
+              <span className="text-xs font-semibold text-ink-600">Work experience?</span>
+              {([true, false] as const).map((val) => (
+                <button
+                  key={String(val)}
+                  type="button"
+                  role="radio"
+                  aria-checked={showExperience === val}
+                  onClick={() => updateField('hasWorkExperience', val)}
+                  className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
+                    showExperience === val ? 'bg-violet-600 text-white' : 'text-ink-700 hover:text-ink-900'
+                  }`}
+                >
+                  {val ? 'Yes' : 'No'}
+                </button>
+              ))}
+            </div>
+            <div
+              role="tablist"
+              aria-label="Resume view"
+              className="inline-flex rounded-full border border-ink-200 bg-white p-1"
+            >
+              {(['resume', 'edit'] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === v}
+                  onClick={() => setView(v)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                    view === v ? 'bg-ink-900 text-white' : 'text-ink-700 hover:text-ink-900'
+                  }`}
+                >
+                  {v === 'resume' ? <Eye className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
+                  {v === 'resume' ? 'Resume' : 'Edit'}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={isResumeEmpty(resume) || pdfBusy}
+              className="btn-violet !px-5 !py-2.5 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <FileDown className="h-4 w-4" />
+              {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}
             </button>
             <button type="button" onClick={handleDownloadTxt} className="btn-ghost !px-5 !py-2.5">
               <Download className="h-4 w-4" />
@@ -104,17 +174,30 @@ export default function ResumePreviewSection() {
           </div>
         </div>
 
-        <div className="mt-10 grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
-          {/* Editable Resume Sheet (flattened internal sections using clean dividers) */}
+        <div className="mt-6 grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
+          {view === 'resume' ? (
+            /* Clean ATS resume, exactly what the PDF contains */
+            <div className="card-base overflow-hidden border-ink-100 bg-white p-0">
+              <ResumeDocument resume={resume} />
+            </div>
+          ) : (
+          /* Editable Resume Sheet (flattened internal sections using clean dividers) */
           <div
             id="printable-resume-sheet"
             className="card-base border-ink-100 bg-white p-6 sm:p-10"
           >
+            {isResumeEmpty(resume) && (
+              <p className="mb-5 rounded-xl bg-violet-50 px-4 py-3 text-sm font-medium text-violet-900 print:hidden">
+                Your resume is empty. Speak about yourself in the builder above, or type directly into
+                any field below.
+              </p>
+            )}
             {/* Header */}
             <div className="border-b border-ink-100 pb-5">
               <input
                 type="text"
                 aria-label="Full Name"
+                placeholder="Your full name"
                 value={resume.fullName}
                 onChange={(e) => updateField('fullName', e.target.value)}
                 className="w-full rounded px-1 -mx-1 font-display text-2xl font-extrabold text-ink-900 outline-none focus:bg-violet-50/40"
@@ -122,6 +205,7 @@ export default function ResumePreviewSection() {
               <input
                 type="text"
                 aria-label="Target Role"
+                placeholder="Target role (e.g. Data Analyst)"
                 value={resume.targetRole}
                 onChange={(e) => updateField('targetRole', e.target.value)}
                 className="mt-1 w-full rounded px-1 -mx-1 text-sm font-semibold text-violet-700 outline-none focus:bg-violet-50/40"
@@ -130,6 +214,7 @@ export default function ResumePreviewSection() {
                 <input
                   type="text"
                   aria-label="Email"
+                  placeholder="Email"
                   value={resume.email}
                   onChange={(e) => updateField('email', e.target.value)}
                   className="rounded border border-transparent bg-ink-50 px-2.5 py-1.5 outline-none focus:border-violet-400 focus:bg-white"
@@ -137,6 +222,7 @@ export default function ResumePreviewSection() {
                 <input
                   type="text"
                   aria-label="Phone"
+                  placeholder="Phone"
                   value={resume.phone}
                   onChange={(e) => updateField('phone', e.target.value)}
                   className="rounded border border-transparent bg-ink-50 px-2.5 py-1.5 outline-none focus:border-violet-400 focus:bg-white"
@@ -144,6 +230,7 @@ export default function ResumePreviewSection() {
                 <input
                   type="text"
                   aria-label="Location"
+                  placeholder="City"
                   value={resume.location}
                   onChange={(e) => updateField('location', e.target.value)}
                   className="rounded border border-transparent bg-ink-50 px-2.5 py-1.5 outline-none focus:border-violet-400 focus:bg-white"
@@ -158,6 +245,7 @@ export default function ResumePreviewSection() {
               </p>
               <textarea
                 aria-label="Professional Summary"
+                placeholder="Your summary appears here after you speak, or type your own."
                 value={resume.summary}
                 onChange={(e) => updateField('summary', e.target.value)}
                 rows={3}
@@ -212,7 +300,65 @@ export default function ResumePreviewSection() {
               </div>
             </div>
 
+            {/* Certifications (replace Experience on a fresher resume) */}
+            {!showExperience && (
+              <div className="mt-6 border-t border-ink-100 pt-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-ink-600">
+                  Certifications{' '}
+                  <span className="font-medium normal-case tracking-normal text-ink-500">
+                    (shown instead of Experience)
+                  </span>
+                </p>
+                <ul className="mt-2.5 space-y-1.5">
+                  {resume.certifications.map((c) => (
+                    <li key={c} className="flex items-start justify-between gap-3 text-sm text-ink-800">
+                      <span className="flex items-start gap-2">
+                        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-violet-600" />
+                        {c}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Remove certification ${c}`}
+                        onClick={() =>
+                          updateField('certifications', resume.certifications.filter((x) => x !== c))
+                        }
+                        className="shrink-0 text-ink-500 hover:text-rose-600"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-2.5 flex gap-2">
+                  <input
+                    type="text"
+                    aria-label="Add a certification"
+                    value={newCert}
+                    onChange={(e) => setNewCert(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addCert();
+                      }
+                    }}
+                    placeholder="e.g. Python for Data Science — NPTEL (2024)"
+                    className="flex-1 rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 outline-none focus:border-violet-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={addCert}
+                    disabled={!newCert.trim()}
+                    className="inline-flex items-center gap-1 rounded-xl bg-ink-900 px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-45"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Experience */}
+            {showExperience && (
             <div className="mt-6 border-t border-ink-100 pt-5">
               <p className="text-xs font-bold uppercase tracking-wider text-ink-600">Experience</p>
               {resume.experience.length > 0 ? (
@@ -251,10 +397,11 @@ export default function ResumePreviewSection() {
               ) : (
                 <p className="mt-2 text-sm text-ink-600">
                   No experience entries yet. Use the Voice Builder or Updater above to add
-                  internships.
+                  internships, or choose <strong>Work experience? No</strong> to show certifications instead.
                 </p>
               )}
             </div>
+            )}
 
             {/* Projects */}
             <div className="mt-6 border-t border-ink-100 pt-5">
@@ -311,6 +458,7 @@ export default function ResumePreviewSection() {
               </div>
             </div>
           </div>
+          )}
 
           {/* Right Sidebar: Summary Generator & Improvement Suggestions */}
           <div className="flex flex-col gap-6">

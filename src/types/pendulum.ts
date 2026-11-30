@@ -58,7 +58,15 @@ export interface ResumeData {
   education: ResumeEducation[];
   experience: ResumeExperience[];
   projects: ResumeProject[];
+  /** e.g. "Python for Data Science — NPTEL (2024)". Only what the student said. */
+  certifications: string[];
   languages: string[];
+  /**
+   * Does the candidate have work/internship experience?
+   * false → fresher resume: Certifications replace the Experience section.
+   * undefined → decided automatically (true when experience entries exist).
+   */
+  hasWorkExperience?: boolean;
 }
 
 export interface CareerFollowUpQuestion {
@@ -67,6 +75,20 @@ export interface CareerFollowUpQuestion {
   question: string;
   placeholder: string;
   answered: boolean;
+  /** Same question in the speaker's language (from the AI parser), shown under the English one. */
+  questionInInputLanguage?: string;
+  /** True for read-back checks ("I heard 98480 22338 — correct?"). */
+  isConfirmation?: boolean;
+}
+
+/** How well the resume fits a pasted job description (skills only the student really has). */
+export interface JobMatch {
+  jobTitle: string;
+  matchScore: number;
+  matchedSkills: string[];
+  /** Skills the job asks for that the student did NOT mention — never added to the resume. */
+  missingSkills: string[];
+  tip: string;
 }
 
 export interface ResumeSuggestion {

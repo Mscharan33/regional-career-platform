@@ -2,8 +2,9 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
-import { config, isWisprConfigured } from './config';
+import { config, isLlmConfigured, isWisprConfigured } from './config';
 import { voiceRouter } from './routes/voice';
+import { careerRouter } from './routes/career';
 
 const app = express();
 
@@ -28,10 +29,11 @@ app.use((_req, res, next) => {
 });
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, wisprConfigured: isWisprConfigured() });
+  res.json({ ok: true, wisprConfigured: isWisprConfigured(), llmConfigured: isLlmConfigured() });
 });
 
 app.use('/api/voice', voiceRouter);
+app.use('/api/career', careerRouter);
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'not_found', message: 'Unknown API route.' });
@@ -75,5 +77,8 @@ app.listen(config.port, () => {
   if (serveFrontend) console.log(`[server] Serving web app from ${distDir}`);
   console.log(
     `[server] Wispr Flow: ${isWisprConfigured() ? 'configured' : 'NOT configured (set WISPR_FLOW_API_KEY in server/.env)'}`
+  );
+  console.log(
+    `[server] AI resume parser: ${isLlmConfigured() ? `Gemini (${config.llm.models.join(' → ')})` : 'NOT configured (set LLM_API_KEY in server/.env) — demo parser fallback'}`
   );
 });

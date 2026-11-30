@@ -50,11 +50,24 @@ export const config = {
     ]),
   },
 
+  llm: {
+    provider: (process.env.LLM_PROVIDER?.trim().toLowerCase() || 'gemini') as 'gemini',
+    apiKey: process.env.LLM_API_KEY?.trim() || '',
+    /** Tried in order; later models are used when earlier ones are overloaded (429/5xx). */
+    models: readList('LLM_MODEL', ['gemini-flash-lite-latest']).concat(
+      readList('LLM_FALLBACK_MODELS', ['gemini-flash-latest'])
+    ),
+    // Normal replies take 2–4 s; keep the worst case (2 rounds × all models) under ~45 s.
+    timeoutMs: readInt('LLM_TIMEOUT_MS', 20_000),
+  },
+
   rateLimit: {
     windowMs: 60_000,
     tokenPerWindow: readInt('RATE_LIMIT_TOKEN_PER_MIN', 20),
     transcribePerWindow: readInt('RATE_LIMIT_TRANSCRIBE_PER_MIN', 12),
+    careerPerWindow: readInt('RATE_LIMIT_CAREER_PER_MIN', 15),
   },
 } as const;
 
 export const isWisprConfigured = () => config.wispr.apiKey.length > 0;
+export const isLlmConfigured = () => config.llm.apiKey.length > 0;

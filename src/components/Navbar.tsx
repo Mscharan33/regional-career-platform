@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, Circle, Briefcase, Palette, Globe, LogOut } from 'lucide-react';
+import { Menu, X, Circle, Briefcase, Palette, Globe } from 'lucide-react';
 import { usePendulum } from '@/context/PendulumContext';
 import { SUPPORTED_LANGUAGES } from '@/data/languages';
 import { LanguageCode, PendulumMode } from '@/types/pendulum';
 
-const navLinks = [
+const allNavLinks = [
   { label: 'Home', href: '#home' },
   { label: 'Explore', href: '#explore' },
-  { label: 'AI Tools', href: '#ai-tools' },
+  // Only Content mode has an AI Tools section.
+  { label: 'AI Tools', href: '#ai-tools', modes: ['content'] as PendulumMode[] },
   { label: 'How It Works', href: '#how-it-works' },
   { label: 'About', href: '#about' },
 ];
@@ -86,15 +87,12 @@ export default function Navbar() {
     inputLanguage,
     setInputLanguage,
     setOutputLanguage,
-    setIsLoginOpen,
-    userEmail,
-    signOutDemo,
   } = usePendulum();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
   const isCareer = mode === 'career';
-  const getStartedHref = isCareer ? '#voice-resume' : '#speak-idea';
+  const navLinks = allNavLinks.filter((l) => !l.modes || l.modes.includes(mode));
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -173,32 +171,6 @@ export default function Navbar() {
 
           <ModeSwitcher mode={mode} onChange={setMode} instanceId="desktop" />
 
-          {userEmail ? (
-            <button
-              type="button"
-              onClick={signOutDemo}
-              title={`Signed in as ${userEmail}. Click to sign out.`}
-              className="inline-flex items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-800 hover:bg-ink-50"
-            >
-              <span className="max-w-[90px] truncate">{userEmail.split('@')[0]}</span>
-              <LogOut className="h-3 w-3 text-ink-500" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setIsLoginOpen(true)}
-              className="rounded-full px-3 py-1.5 text-sm font-semibold text-ink-700 transition-colors hover:bg-ink-100/60 hover:text-ink-950"
-            >
-              Login
-            </button>
-          )}
-
-          <a
-            href={getStartedHref}
-            className={`${isCareer ? 'btn-violet' : 'btn-teal'} !px-4 !py-2 !text-xs`}
-          >
-            Get Started
-          </a>
         </div>
 
         {/* Medium screen compact switcher + mobile toggle */}
@@ -265,38 +237,6 @@ export default function Navbar() {
                 ))}
               </div>
 
-              <div className="mt-3 flex gap-2 pt-2 border-t border-ink-100">
-                {userEmail ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      signOutDemo();
-                      setOpen(false);
-                    }}
-                    className="btn-ghost flex-1 !py-2.5"
-                  >
-                    Sign Out
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsLoginOpen(true);
-                      setOpen(false);
-                    }}
-                    className="btn-ghost flex-1 !py-2.5"
-                  >
-                    Login
-                  </button>
-                )}
-                <a
-                  href={getStartedHref}
-                  onClick={() => setOpen(false)}
-                  className={`${isCareer ? 'btn-violet' : 'btn-teal'} flex-1 !py-2.5`}
-                >
-                  Get Started
-                </a>
-              </div>
             </div>
           </motion.div>
         )}

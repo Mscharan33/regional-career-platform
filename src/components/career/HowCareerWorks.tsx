@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Mic, FileCheck2, RefreshCw, Sparkles, Compass, Wand2 } from 'lucide-react';
+import { Mic, FileCheck2, RefreshCw, Sparkles } from 'lucide-react';
 
 const steps = [
   {
@@ -28,39 +28,6 @@ const steps = [
   },
 ];
 
-const careerTools = [
-  {
-    icon: Mic,
-    title: 'AI Resume Builder',
-    desc: 'Turn spoken career stories into structured resume sections without blank-page stress.',
-    href: '#voice-resume',
-  },
-  {
-    icon: RefreshCw,
-    title: 'Resume Updater',
-    desc: 'Update skills, internships, and projects through voice with a transparent before/after diff.',
-    href: '#resume-updater',
-  },
-  {
-    icon: Wand2,
-    title: 'Professional Summary Generator',
-    desc: 'Switch between Fresher, Impact-Focused, and Concise summary styles in one click.',
-    href: '#resume-preview',
-  },
-  {
-    icon: Sparkles,
-    title: 'Resume Improvement Suggestions',
-    desc: 'Spot missing metrics, incomplete headers, or thin project descriptions right away.',
-    href: '#resume-preview',
-  },
-  {
-    icon: Compass,
-    title: 'Career Guidance',
-    desc: 'See next skills to highlight, role alignment, and interview talking points tailored to you.',
-    href: '#explore',
-  },
-];
-
 export default function HowCareerWorks() {
   return (
     <section id="how-it-works" className="section-pad relative bg-white">
@@ -76,7 +43,7 @@ export default function HowCareerWorks() {
           </p>
         </div>
 
-        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {steps.map((s, idx) => {
             const Icon = s.icon;
             return (
@@ -99,47 +66,6 @@ export default function HowCareerWorks() {
               </motion.div>
             );
           })}
-        </div>
-
-        {/* Career AI Capabilities (#ai-tools target in Career mode) */}
-        <div id="ai-tools" className="mt-20 scroll-mt-24">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <h3 className="font-display text-2xl font-extrabold text-ink-900 sm:text-3xl">
-                Everything you need to craft and refine your resume
-              </h3>
-              <p className="mt-2 text-sm text-ink-600">
-                Dedicated Career tools built around voice input and non-destructive editing.
-              </p>
-            </div>
-            <a
-              href="#resume-preview"
-              className="text-sm font-semibold text-violet-700 hover:text-violet-800"
-            >
-              Jump to Resume Studio →
-            </a>
-          </div>
-
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {careerTools.map((tool) => {
-              const Icon = tool.icon;
-              return (
-                <a
-                  key={tool.title}
-                  href={tool.href}
-                  className="card-base group p-5 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-card-hover"
-                >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-violet-50 text-violet-700 transition-colors group-hover:bg-violet-600 group-hover:text-white">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <h4 className="mt-4 font-display text-base font-bold text-ink-900">
-                    {tool.title}
-                  </h4>
-                  <p className="mt-1.5 text-sm leading-relaxed text-ink-600">{tool.desc}</p>
-                </a>
-              );
-            })}
-          </div>
         </div>
       </div>
     </section>

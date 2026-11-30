@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Mic, Compass, ArrowRight, Sparkles } from 'lucide-react';
+import { Mic, Compass, ArrowRight } from 'lucide-react';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import PendulumScene from '@/components/PendulumScene';
 import { usePendulum } from '@/context/PendulumContext';
@@ -59,18 +59,6 @@ export default function Hero() {
 
       {/* centered copy */}
       <div className="relative z-30 mx-auto flex min-h-[100svh] max-w-5xl flex-col items-center justify-center px-6 pt-60 sm:pt-56 text-center">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: easeOut }}
-          className="eyebrow mb-6"
-        >
-          <Sparkles
-            className={`h-3.5 w-3.5 ${isCareer ? 'text-violet-500' : 'text-tealbrand-500'}`}
-          />
-          Your Language Should Never Limit Your Future
-        </motion.div>
-
         <motion.h1
           key={`h1-${mode}`}
           initial={{ opacity: 0, y: 24 }}

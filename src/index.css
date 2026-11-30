@@ -123,8 +123,9 @@ textarea::placeholder {
   }
 }
 
+/* Compact vertical rhythm: less empty space between sections. */
 .section-pad {
-  @apply px-6 py-20 md:px-10 md:py-24 lg:px-16;
+  @apply px-5 py-10 md:px-8 md:py-12 lg:px-12;
 }
 
 /* Retained for Hero.tsx preservation */
@@ -142,21 +143,25 @@ textarea::placeholder {
 
 /* Print-friendly resume sheet */
 @media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
   body * {
     visibility: hidden !important;
   }
-  #printable-resume-sheet,
-  #printable-resume-sheet * {
+  #ats-resume-document,
+  #ats-resume-document * {
     visibility: visible !important;
   }
-  #printable-resume-sheet {
-    position: fixed !important;
+  #ats-resume-document {
+    position: absolute !important;
     left: 0 !important;
     top: 0 !important;
     width: 100% !important;
-    border: none !important;
+    max-width: none !important;
+    padding: 0 !important;
     box-shadow: none !important;
-    padding: 24px !important;
     background: #ffffff !important;
   }
 }
