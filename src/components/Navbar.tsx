@@ -94,6 +94,15 @@ export default function Navbar() {
   const isCareer = mode === 'career';
   const navLinks = allNavLinks.filter((l) => !l.modes || l.modes.includes(mode));
 
+  /** Switching Career ⇄ Content shows a different page, so start it from the top. */
+  const switchMode = (next: PendulumMode) => {
+    setOpen(false);
+    if (next === mode) return;
+    setMode(next);
+    // Instant jump: a smooth scroll through the old page while it animates out looks broken.
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  };
+
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
     onScroll();
@@ -169,14 +178,14 @@ export default function Navbar() {
             </select>
           </label>
 
-          <ModeSwitcher mode={mode} onChange={setMode} instanceId="desktop" />
+          <ModeSwitcher mode={mode} onChange={switchMode} instanceId="desktop" />
 
         </div>
 
         {/* Medium screen compact switcher + mobile toggle */}
         <div className="flex items-center gap-2 lg:hidden">
           <div className="hidden sm:block">
-            <ModeSwitcher mode={mode} onChange={setMode} instanceId="tablet" />
+            <ModeSwitcher mode={mode} onChange={switchMode} instanceId="tablet" />
           </div>
           <button
             type="button"
@@ -191,7 +200,7 @@ export default function Navbar() {
 
       {/* Always-visible mobile mode switcher on home screen */}
       <div className="mt-2 flex w-full justify-center sm:hidden">
-        <ModeSwitcher mode={mode} onChange={setMode} instanceId="mobile-bar" />
+        <ModeSwitcher mode={mode} onChange={switchMode} instanceId="mobile-bar" />
       </div>
 
       {/* Mobile / Tablet dropdown */}

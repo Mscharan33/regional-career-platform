@@ -57,7 +57,7 @@ export default function SpeakIdeaSection() {
             onSubmit={runContentAnalysis}
             submitLabel="Understand My Idea"
             loading={contentLoading}
-            placeholder='Speak or type naturally, e.g. "I want to make Ramayanam animation videos for YouTube. How do I start?"'
+            placeholder={`Speak or type your idea in ${langObj.name}, e.g. "${langObj.sampleContentPhrase}"`}
             samplePrompts={samplePrompts}
             title="1. Speak or describe your idea"
             subtitle="Say it in plain everyday words. The assistant answers in the language you speak."

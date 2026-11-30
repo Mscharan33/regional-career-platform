@@ -137,8 +137,8 @@ export default function VoiceResumeBuilder() {
             loading={careerLoading}
             placeholder={
               hasResume
-                ? 'Say what was missing, e.g. "naa phone number 98480 22338, email ravi@gmail.com, Vijayawada lo untanu"'
-                : 'Speak in Telugu, Hindi, Tamil or English, e.g. nenu B.Tech CSE 2025 lo complete chesanu, naaku Python, SQL vachu…'
+                ? 'Say what is still missing, e.g. your phone number, email or city…'
+                : `Speak or type in ${langObj.name}, e.g. "${langObj.sampleCareerPhrase}"`
             }
             samplePrompts={samples}
             title="1. Speak or type your background"
